@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Private Presentation Hub — Wheelchair Ramp Engineering Simulations</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #020617;
+      color: #e2e8f0;
+    }
+    .glass-bar {
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+    #sim-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #0b1120;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen bg-slate-950">
+
+  <!-- ===================================================================== -->
+  <!-- PRIVATE PRESENTATION LOCK SCREEN (Change PRESENTATION_PIN in JS below) -->
+  <!-- ===================================================================== -->
+  <div id="lock-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 backdrop-blur-xl px-4 transition-opacity duration-300">
+    <div class="glass-card rounded-3xl p-7 max-w-md w-full shadow-2xl border-sky-500/30">
+      <div class="flex items-center justify-center w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-400 mx-auto mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+      <div class="text-center mb-5">
+        <div class="text-[11px] font-mono uppercase tracking-[0.22em] text-sky-400 mb-1">Private Presentation Portal</div>
+        <h1 class="text-xl font-extrabold text-white tracking-tight">Wheelchair Ramp Simulations</h1>
+        <p class="text-xs text-slate-400 mt-1.5">Enter presenter passcode to launch all 3 interactive engineering simulations.</p>
+      </div>
+
+      <form id="unlock-form" class="space-y-3">
+        <div>
+          <input id="pin-input" type="password" autocomplete="off" placeholder="Enter Passcode (Default: SIT20)"
+            class="w-full px-4 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-sm font-mono text-center tracking-widest focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/25" />
+          <div id="pin-error" class="text-rose-400 text-xs text-center mt-1.5 hidden">Incorrect passcode. Try again.</div>
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-sky-500/20">
+          Unlock Presentation
+        </button>
+      </form>
+
+      <div class="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+        <span>Default PIN: <strong class="font-mono text-sky-300">SIT20</strong></span>
+        <button id="btn-quick-preview" type="button" class="text-slate-300 hover:text-white underline underline-offset-2">
+          Quick Preview &rarr;
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP PRESENTER NAVIGATION BAR (Collapsible for Full Projector View)    -->
+  <!-- ===================================================================== -->
+  <header id="presenter-bar" class="glass-bar z-30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-7 h-7 rounded-lg bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400 font-mono text-xs font-bold">
+        3D
+      </div>
+      <div class="leading-tight hidden sm:block">
+        <div class="text-xs font-bold text-white tracking-tight">Presentation Hub</div>
+        <div class="text-[10px] font-mono text-slate-400">Keys: 1 / 2 / 3 &bull; F Fullscreen &bull; H Hide Bar</div>
+      </div>
+    </div>
+
+    <!-- Simulation Switcher Tabs -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto">
+      <button data-sim="switchback" class="sim-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
+        <span class="font-mono text-[10px] opacity-75">1</span>
+        <span>Switchback vs. Straight (3D)</span>
+      </button>
+      <button data-sim="motorized3d" class="sim-tab px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700">
+        <span class="font-mono text-[10px] opacity-75">2</span>
+        <span>Motorized Stepped-Arm (3D)</span>
+      </button>
+      <button data-sim="physics2d" class="sim-tab px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700">
+        <span class="font-mono text-[10px] opacity-75">3</span>
+        <span>Physics &amp; Calculus Lab (2D)</span>
+      </button>
+    </nav>
+
+    <!-- Utility Controls -->
+    <div class="flex items-center gap-1.5">
+      <button id="btn-reload" title="Restart Active Simulation" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+        Reload
+      </button>
+      <button id="btn-hide-bar" title="Hide Bar (Press H to restore)" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+        Hide Bar
+      </button>
+      <button id="btn-fullscreen" title="Toggle Fullscreen (F)" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-300 text-xs font-semibold transition">
+        Fullscreen
+      </button>
+      <button id="btn-lock" title="Lock Private Screen" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Restore Pill (visible only when Presenter Bar is hidden) -->
+  <button id="btn-show-bar" class="hidden fixed top-2 left-1/2 -translate-x-1/2 z-40 px-3 py-1 rounded-full bg-slate-900/85 hover:bg-slate-800 border border-sky-400/40 text-[11px] font-mono text-sky-300 shadow-lg backdrop-blur-md transition">
+    Show Presenter Bar (H)
+  </button>
+
+  <!-- ===================================================================== -->
+  <!-- ISOLATED SIMULATION VIEWPORT (Loads each full app cleanly via srcdoc) -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 relative w-full h-full overflow-hidden">
+    <iframe id="sim-frame" title="Active Engineering Simulation" allow="fullscreen"></iframe>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- EMBEDDED SIMULATION 1: SWITCHBACK VS. STRAIGHT RAMPS (3D)             -->
+  <!-- ===================================================================== -->
+  <textarea id="src-switchback" style="display:none;"><!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Switchback vs. Straight Wheelchair Ramps — 3D Engineering Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; background: #0b1120; color: #e2e8f0; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .glass-panel { background: rgba(15, 23, 42, 0.80); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.18); }
+    input[type="range"].scrubber { -webkit-appearance: none; appearance: none; background: rgba(51, 65, 85, 0.85); height: 6px; border-radius: 999px; outline: none; cursor: pointer; }
+    input[type="range"].scrubber::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #38bdf8; border: 2px solid #0f172a; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25); }
+    .world-tag { position: absolute; transform: translate(-50%, -100%); pointer-events: none; transition: opacity 0.2s ease; z-index: 12; }
+    .comic-pop { position: absolute; transform: translate(-50%, -120%) scale(0.95); pointer-events: none; z-index: 16; transition: opacity 0.2s ease, transform 0.2s ease; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="tags-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+  <div id="comic-bubble" class="comic-pop opacity-0">
+    <div class="bg-rose-500 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl border-2 border-amber-300 shadow-[0_0_24px_rgba(244,63,94,0.8)] whitespace-nowrap tracking-wide">
+      WHOA!! TOO STEEP! &#128565;
+    </div>
+    <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[10px] border-t-amber-300 mx-auto"></div>
+  </div>
+  <div id="rest-bubble" class="comic-pop opacity-0">
+    <div class="bg-emerald-500/95 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl border-2 border-emerald-200 shadow-[0_0_24px_rgba(16,185,129,0.75)] whitespace-nowrap">
+      &#128168; Catching Breath... Flat 0&deg; Safe Zone!
+    </div>
+    <div class="w-0 h-0 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[10px] border-t-emerald-200 mx-auto"></div>
+  </div>
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-1.5 max-w-md pointer-events-none">
+    <div class="glass-panel rounded-xl px-3.5 py-2.5 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <h1 class="text-xs sm:text-sm font-bold tracking-tight text-white">SWITCHBACK VS. STRAIGHT RAMPS — 3D PHYSICS</h1>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center gap-2">
+        <span id="scene-badge" class="text-[11px] font-mono font-semibold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">Scene 1: 3 Ramp Cases Compared</span>
+      </div>
+    </div>
+    <div id="meter-card" class="glass-panel rounded-xl px-3.5 py-2.5 w-72 pointer-events-auto space-y-2">
+      <div class="flex items-center justify-between text-[11px]">
+        <span class="text-slate-300 font-semibold">Active User: <span id="active-case-name" class="text-sky-300">Overview</span></span>
+        <span id="active-force-val" class="font-mono font-bold text-amber-300">F = 0 N</span>
+      </div>
+      <div>
+        <div class="flex justify-between text-[10px] font-mono text-slate-400 mb-1">
+          <span>BREATH / STAMINA METER</span>
+          <span id="stamina-pct" class="text-emerald-400 font-semibold">100%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+          <div id="stamina-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%"></div>
+        </div>
+      </div>
+      <div id="status-note" class="text-[10.5px] font-mono text-slate-300">Same target height H &bull; Comparing slope, force &amp; rest.</div>
+    </div>
+  </div>
+  <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2">
+    <button id="btn-toggle-hud" class="glass-panel hover:bg-slate-800/90 text-slate-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition">
+      <span>Simulation Controls</span>
+    </button>
+    <div id="hud-panel" class="glass-panel rounded-2xl p-3.5 w-72 space-y-3 text-xs shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+        <span class="font-semibold text-slate-300 uppercase tracking-wider text-[10px]">Physics &amp; Camera</span>
+        <span id="cam-mode-pill" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">AUTO CAM</span>
+      </div>
+      <button id="btn-replay-fall" class="w-full py-2 px-3 rounded-xl font-semibold text-xs bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 transition flex items-center justify-center gap-2">
+        <span>&#128565; Jump to Steep Ramp Tip-Over!</span>
+      </button>
+      <div class="bg-slate-900/70 border border-slate-700/60 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex justify-between items-center text-[11px]">
+          <span class="text-slate-300 font-medium">Total Mass (m)</span>
+          <span id="lbl-mass" class="font-mono text-sky-300 font-semibold">95 kg</span>
+        </div>
+        <input id="slider-mass" type="range" min="55" max="140" step="5" value="95" class="scrubber w-full" />
+        <div class="text-[10px] font-mono text-slate-400 flex justify-between">
+          <span>Steep F: <strong id="lbl-f-steep" class="text-rose-400">284 N</strong></span>
+          <span>Gentle F: <strong id="lbl-f-gentle" class="text-emerald-400">77 N</strong></span>
+        </div>
+      </div>
+      <div class="space-y-1">
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer">
+          <span class="text-slate-200">Auto-Camera (Zoom to Text)</span>
+          <input id="chk-autocam" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer">
+          <span class="text-slate-200">Show Force Arrows (F = mg&middot;sin&theta;)</span>
+          <input id="chk-arrows" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
+        </label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer">
+          <span class="text-slate-200">Show Ramp Case Tags</span>
+          <input id="chk-tags" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
+        </label>
+      </div>
+    </div>
+  </div>
+  <div id="summary-overlay" class="fixed inset-0 pointer-events-none z-15 flex items-center justify-center opacity-0 transition-opacity duration-700 px-4">
+    <div class="glass-panel rounded-2xl p-6 max-w-3xl w-full border-emerald-400/40 shadow-2xl">
+      <div class="text-center mb-4">
+        <div class="text-[11px] font-mono uppercase tracking-[0.22em] text-emerald-400 mb-1">Engineering &amp; Calculus I Conclusion</div>
+        <h2 class="text-lg sm:text-2xl font-extrabold text-white">WHY SWITCHBACK RAMPS WIN</h2>
+        <p class="text-xs sm:text-sm text-slate-300 mt-1">Same Target Elevation (H) &mdash; Comparing Slope, Force F = mg&middot;sin(&theta;), Space &amp; Rest</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="bg-rose-950/50 border border-rose-500/40 rounded-xl p-3">
+          <div class="font-bold text-rose-300 mb-1">1. Steep Straight</div>
+          <ul class="space-y-1 text-slate-300 font-mono text-[11px]">
+            <li>&bull; Slope: ~17.7&deg; (Too Steep)</li>
+            <li>&bull; Force: <span class="text-rose-400 font-bold">~3.7&times; Higher!</span></li>
+            <li>&bull; Risk: Tip-over &amp; Rollback</li>
+            <li>&bull; Rest Zone: None</li>
+          </ul>
+        </div>
+        <div class="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3">
+          <div class="font-bold text-amber-300 mb-1">2. Long Straight</div>
+          <ul class="space-y-1 text-slate-300 font-mono text-[11px]">
+            <li>&bull; Slope: ~4.8&deg; (1:12 Gentle)</li>
+            <li>&bull; Force: Low &amp; Manageable</li>
+            <li>&bull; Space: <span class="text-amber-400 font-bold">Huge Footprint!</span></li>
+            <li>&bull; Rest Zone: None (Fatigue)</li>
+          </ul>
+        </div>
+        <div class="bg-emerald-950/50 border border-emerald-400/50 rounded-xl p-3 shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+          <div class="font-bold text-emerald-300 mb-1">3. Switchback &#10003;</div>
+          <ul class="space-y-1 text-slate-200 font-mono text-[11px]">
+            <li>&bull; Slope: ~4.8&deg; (1:12 Gentle)</li>
+            <li>&bull; Force: <span class="text-emerald-400 font-bold">Low &amp; Safe</span></li>
+            <li>&bull; Space: Compact Folded Run</li>
+            <li>&bull; Rest Zone: <span class="text-emerald-300 font-bold">Flat 0&deg; Landing!</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="fixed bottom-3 left-3 right-3 z-20 max-w-6xl mx-auto">
+    <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play" class="w-9 h-9 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center transition shadow-md">
+            <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="btn-restart" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition border border-slate-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          </button>
+        </div>
+        <div class="flex items-center bg-slate-800/90 rounded-lg p-0.5 border border-slate-700/80 text-[11px] font-mono">
+          <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">0.5x</button>
+          <button data-speed="1" class="speed-btn px-2 py-1 rounded-md bg-sky-500/25 text-sky-300 font-semibold transition">1x</button>
+          <button data-speed="1.5" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">1.5x</button>
+        </div>
+        <div class="flex-1 flex items-center gap-3 min-w-[180px]">
+          <span id="time-current" class="font-mono text-xs text-sky-300 w-10 text-right">00:00</span>
+          <input id="timeline-scrubber" type="range" min="0" max="82" step="0.05" value="0" class="scrubber flex-1" />
+          <span class="font-mono text-xs text-slate-400 w-10">01:22</span>
+        </div>
+      </div>
+      <div id="scene-pills" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-time="0" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">1. 3-Case Overview</button>
+        <button data-time="10" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">2. Steep Ramp (Tip-Over!)</button>
+        <button data-time="28" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">3. Long Straight (Space Issue)</button>
+        <button data-time="44" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">4. Switchback (Rest &amp; Breathe)</button>
+        <button data-time="71" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">5. Final Comparison</button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const TOTAL_DURATION = 82.0, G_ACCEL = 9.81, H = 1.60, RAMP_W = 1.65;
+    const Z_STEEP = -5.6, RUN_STEEP = 5.0, ANG_STEEP = Math.atan2(H, RUN_STEEP);
+    const Z_LONG = 0.0, RUN_LONG = 19.2, ANG_GENTLE = Math.atan2(H, RUN_LONG);
+    const Z_SW_RUN1 = 7.3, Z_SW_RUN2 = 5.2, SW_RUN_LEN = 9.6, SW_START_X = 0.2, SW_LAND_X0 = SW_START_X + SW_RUN_LEN, SW_LAND_DEPTH = 2.3;
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0b1120');
+    scene.fog = new THREE.FogExp2('#0b1120', 0.015);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(16, 11, 18);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 1.4; controls.maxDistance = 50; controls.target.set(6, 1.2, 1);
+
+    scene.add(new THREE.HemisphereLight('#bae6fd', '#1e293b', 0.85));
+    const sun = new THREE.DirectionalLight('#fffbeb', 1.55);
+    sun.position.set(16, 22, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.near = 1; sun.shadow.camera.far = 65; sun.shadow.camera.left = -22; sun.shadow.camera.right = 26;
+    sun.shadow.camera.top = 20; sun.shadow.camera.bottom = -20; sun.shadow.bias = -0.0005;
+    scene.add(sun);
+    const rim = new THREE.DirectionalLight('#38bdf8', 0.5); rim.position.set(-14, 10, -14); scene.add(rim);
+
+    const matGround = new THREE.MeshStandardMaterial({ color: '#131c2e', roughness: 0.92, metalness: 0.05 });
+    const matConcrete = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.86, metalness: 0.05 });
+    const matSteepSurface = new THREE.MeshStandardMaterial({ color: '#6b3a44', roughness: 0.82, metalness: 0.05 });
+    const matLongSurface = new THREE.MeshStandardMaterial({ color: '#5c533a', roughness: 0.84, metalness: 0.05 });
+    const matSwitchSurface = new THREE.MeshStandardMaterial({ color: '#2f544a', roughness: 0.84, metalness: 0.05 });
+    const matRestPad = new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.25, roughness: 0.65 });
+    const matBuilding = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.78, metalness: 0.1 });
+    const matGlass = new THREE.MeshPhysicalMaterial({ color: '#38bdf8', roughness: 0.15, transmission: 0.5, transparent: true, opacity: 0.45 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.3, metalness: 0.85 });
+    const matDarkSteel = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.45, metalness: 0.75 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: '#d6a47c', roughness: 0.7 });
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), matGround);
+    ground.rotation.x = -Math.PI / 2; ground.position.set(10, -0.01, 1); ground.receiveShadow = true; scene.add(ground);
+    const grid = new THREE.GridHelper(70, 70, '#334155', '#1e293b'); grid.position.set(10, 0.0, 1); scene.add(grid);
+
+    const upperTerrace = new THREE.Mesh(new THREE.BoxGeometry(4.4, H, 19.0), matConcrete);
+    upperTerrace.position.set(-2.0, H / 2, 1.2); upperTerrace.receiveShadow = true; upperTerrace.castShadow = true; scene.add(upperTerrace);
+    const buildingWall = new THREE.Mesh(new THREE.BoxGeometry(1.0, 5.4, 19.4), matBuilding);
+    buildingWall.position.set(-4.6, H + 2.7, 1.2); buildingWall.receiveShadow = true; buildingWall.castShadow = true; scene.add(buildingWall);
+
+    [Z_STEEP, Z_LONG, Z_SW_RUN2].forEach((zPos) => {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.4, 2.0), matGlass); door.position.set(-4.08, H + 1.2, zPos); scene.add(door);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.14, 2.6), matDarkSteel); canopy.position.set(-3.1, H + 2.65, zPos); canopy.castShadow = true; scene.add(canopy);
+    });
+
+    function buildRampWedge(xLow, yLow, xHigh, yHigh, zCenter, width, topMat) {
+      const group = new THREE.Group();
+      const dx = xHigh - xLow, dy = yHigh - yLow, run = Math.abs(dx), len = Math.hypot(dx, dy);
+      const shape = new THREE.Shape(); shape.moveTo(xLow, 0); shape.lineTo(xHigh, 0); shape.lineTo(xHigh, yHigh); shape.lineTo(xLow, yLow); shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: width, bevelEnabled: false }); geo.translate(0, 0, zCenter - width / 2);
+      const mesh = new THREE.Mesh(geo, matConcrete); mesh.receiveShadow = true; mesh.castShadow = true; group.add(mesh);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, width - 0.14), topMat);
+      deck.position.set((xLow + xHigh) / 2, (yLow + yHigh) / 2 + 0.01, zCenter); deck.rotation.z = Math.atan2(dy, dx); deck.receiveShadow = true; group.add(deck);
+      const railH = 0.85;
+      [-width / 2 + 0.07, width / 2 - 0.07].forEach((zOff) => {
+        const railBar = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, len, 10), matSteel);
+        railBar.rotation.z = Math.atan2(dy, dx) + Math.PI / 2; railBar.position.set((xLow + xHigh) / 2, (yLow + yHigh) / 2 + railH, zCenter + zOff); group.add(railBar);
+        const numPosts = Math.max(3, Math.round(run / 2.4));
+        for (let i = 0; i <= numPosts; i++) {
+          const u = i / numPosts;
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, railH, 8), matDarkSteel);
+          post.position.set(xLow + dx * u, yLow + dy * u + railH / 2, zCenter + zOff); group.add(post);
+        }
+      });
+      scene.add(group);
+    }
+
+    buildRampWedge(0.2 + RUN_STEEP, 0, 0.2, H, Z_STEEP, RAMP_W, matSteepSurface);
+    buildRampWedge(0.2 + RUN_LONG, 0, 0.2, H, Z_LONG, RAMP_W, matLongSurface);
+    buildRampWedge(SW_START_X, 0, SW_LAND_X0, H / 2, Z_SW_RUN1, RAMP_W, matSwitchSurface);
+    buildRampWedge(SW_LAND_X0, H / 2, SW_START_X, H, Z_SW_RUN2, RAMP_W, matSwitchSurface);
+
+    const landW = (Z_SW_RUN1 - Z_SW_RUN2) + RAMP_W, landZCenter = (Z_SW_RUN1 + Z_SW_RUN2) / 2;
+    const restLanding = new THREE.Mesh(new THREE.BoxGeometry(SW_LAND_DEPTH, H / 2, landW), matConcrete);
+    restLanding.position.set(SW_LAND_X0 + SW_LAND_DEPTH / 2, H / 4, landZCenter); restLanding.receiveShadow = true; restLanding.castShadow = true; scene.add(restLanding);
+    const restPad = new THREE.Mesh(new THREE.BoxGeometry(SW_LAND_DEPTH - 0.3, 0.04, landW - 0.3), matRestPad);
+    restPad.position.set(SW_LAND_X0 + SW_LAND_DEPTH / 2, H / 2 + 0.02, landZCenter); restPad.receiveShadow = true; scene.add(restPad);
+
+    const breathRingMat = new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.0, side: THREE.DoubleSide });
+    const breathRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.88, 36), breathRingMat);
+    breathRing.rotation.x = -Math.PI / 2; breathRing.position.set(SW_LAND_X0 + SW_LAND_DEPTH / 2, H / 2 + 0.055, landZCenter); scene.add(breathRing);
+
+    const landOuterX = SW_LAND_X0 + SW_LAND_DEPTH - 0.07;
+    const landRailBack = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, landW, 10), matSteel);
+    landRailBack.rotation.x = Math.PI / 2; landRailBack.position.set(landOuterX, H / 2 + 0.85, landZCenter); scene.add(landRailBack);
+    [-landW / 2 + 0.1, 0, landW / 2 - 0.1].forEach((zOff) => {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.85, 8), matDarkSteel); p.position.set(landOuterX, H / 2 + 0.425, landZCenter + zOff); scene.add(p);
+    });
+
+    function createTextBoard(title, accentHex, lines, footer) {
+      const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 560;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = accentHex; ctx.lineWidth = 14; ctx.strokeRect(14, 14, canvas.width - 28, canvas.height - 28);
+      ctx.fillStyle = accentHex; ctx.fillRect(14, 14, canvas.width - 28, 96);
+      ctx.fillStyle = '#090d16'; ctx.font = '800 44px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(title, canvas.width / 2, 78);
+      ctx.textAlign = 'left';
+      lines.forEach((line, idx) => {
+        ctx.fillStyle = idx === 0 ? '#ffffff' : '#e2e8f0';
+        ctx.font = idx === 0 ? '700 38px Inter, system-ui, sans-serif' : '500 32px Inter, system-ui, sans-serif';
+        ctx.fillText(line, 64, 185 + idx * 78);
+      });
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.95)'; ctx.fillRect(48, 445, canvas.width - 96, 68);
+      ctx.strokeStyle = accentHex; ctx.lineWidth = 3; ctx.strokeRect(48, 445, canvas.width - 96, 68);
+      ctx.fillStyle = accentHex; ctx.font = '700 30px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(footer, canvas.width / 2, 490);
+      const tex = new THREE.CanvasTexture(canvas); tex.anisotropy = 4;
+      const boardGroup = new THREE.Group();
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.42, 0.08), [matDarkSteel, matDarkSteel, matDarkSteel, matDarkSteel, new THREE.MeshBasicMaterial({ map: tex }), matDarkSteel]);
+      panel.position.y = 1.65; panel.castShadow = true; boardGroup.add(panel);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.0, 12), matDarkSteel); post.position.y = 0.5; boardGroup.add(post);
+      scene.add(boardGroup); return boardGroup;
+    }
+
+    const boardSteep = createTextBoard('CASE 1: STEEP STRAIGHT RAMP', '#fb7185', ['• High Pushing Force: F = m·g·sin(θ)', '• Steep Angle (~17.7°) shifts center of', '  mass behind rear axle → TIP-OVER RISK!', '• Zero flat space to stop or catch breath.'], 'RESULT: UNSAFE & EXHAUSTING');
+    boardSteep.position.set(3.2, 0, Z_STEEP - 1.9); boardSteep.rotation.y = 0.25;
+    const boardLong = createTextBoard('CASE 2: LONG STRAIGHT RAMP', '#fbbf24', ['• Gentle 1:12 Slope (~4.8°) lowers force.', '• BUT requires a huge 19.2m straight run!', '• Wastes campus space & blocks walkways.', '• Still NO flat rest landing mid-climb.'], 'RESULT: POOR SPACE EFFICIENCY');
+    boardLong.position.set(13.8, 0, Z_LONG - 1.85); boardLong.rotation.y = 0.15;
+    const boardSwitch = createTextBoard('CASE 3: SWITCHBACK REST LANDING', '#34d399', ['• Same gentle 1:12 slope → Low Push Force!', '• Compact folded footprint saves ~36% length.', '• Flat 0° Landing → Gravity pull F = 0 N!', '• User pauses safely to breathe & recover.'], 'RESULT: SAFE, COMPACT & ACCESSIBLE');
+    boardSwitch.position.set(SW_LAND_X0 + SW_LAND_DEPTH + 1.1, H / 2 - 0.1, landZCenter); boardSwitch.rotation.y = -Math.PI / 2 + 0.15;
+
+    function createWheelchairUser(frameHex, shirtHex, arrowHex) {
+      const root = new THREE.Group();
+      const tiltGroup = new THREE.Group(); tiltGroup.position.set(-0.18, 0.29, 0); root.add(tiltGroup);
+      const chairBody = new THREE.Group(); chairBody.position.set(0.18, -0.29, 0); tiltGroup.add(chairBody);
+      const matFrame = new THREE.MeshStandardMaterial({ color: frameHex, roughness: 0.3, metalness: 0.72 });
+      const matShirt = new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.8 });
+      const matPants = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 });
+      function makeWheel(r, thick, spokes) {
+        const wg = new THREE.Group();
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(r, thick, 12, 26), matRubber); tire.castShadow = true; wg.add(tire);
+        wg.add(new THREE.Mesh(new THREE.TorusGeometry(r * 0.85, thick * 0.45, 8, 22), matSteel));
+        for (let i = 0; i < spokes; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, r * 1.7, 6), matSteel); sp.rotation.z = (i / spokes) * Math.PI; wg.add(sp); }
+        return wg;
+      }
+      const rearL = makeWheel(0.29, 0.025, 8); rearL.position.set(-0.18, 0.29, -0.34); chairBody.add(rearL);
+      const rearR = makeWheel(0.29, 0.025, 8); rearR.position.set(-0.18, 0.29, 0.34); chairBody.add(rearR);
+      const frontL = makeWheel(0.10, 0.018, 4); frontL.position.set(0.32, 0.10, -0.25); chairBody.add(frontL);
+      const frontR = makeWheel(0.10, 0.018, 4); frontR.position.set(0.32, 0.10, 0.25); chairBody.add(frontR);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.50), matDarkSteel); seat.position.set(0.04, 0.48, 0); seat.castShadow = true; chairBody.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.46, 0.48), matDarkSteel); back.position.set(-0.19, 0.72, 0); back.castShadow = true; chairBody.add(back);
+      [-0.26, 0.26].forEach((zOff) => {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.70, 10), matFrame); post.position.set(-0.18, 0.68, zOff); chairBody.add(post);
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.50, 10), matFrame); rail.rotation.z = Math.PI / 2; rail.position.set(0.06, 0.46, zOff); chairBody.add(rail);
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 8), matFrame); leg.position.set(0.32, 0.28, zOff); chairBody.add(leg);
+      });
+      const torsoGroup = new THREE.Group(); torsoGroup.position.set(-0.04, 0.52, 0); chairBody.add(torsoGroup);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.46, 0.36), matShirt); torso.position.y = 0.23; torso.castShadow = true; torsoGroup.add(torso);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 16), matSkin); head.position.set(0.02, 0.60, 0); head.castShadow = true; torsoGroup.add(head);
+      const armL = new THREE.Group(); armL.position.set(0.0, 0.40, -0.22); torsoGroup.add(armL);
+      const armLMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.42, 10), matShirt); armLMesh.position.set(0.06, -0.18, 0); armLMesh.rotation.z = 0.35; armL.add(armLMesh);
+      const armR = new THREE.Group(); armR.position.set(0.0, 0.40, 0.22); torsoGroup.add(armR);
+      const armRMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.035, 0.42, 10), matShirt); armRMesh.position.set(0.06, -0.18, 0); armRMesh.rotation.z = 0.35; armR.add(armRMesh);
+      [-0.10, 0.10].forEach((zLeg) => {
+        const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.40, 10), matPants); thigh.rotation.z = Math.PI / 2; thigh.position.set(0.14, 0.53, zLeg); chairBody.add(thigh);
+        const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.042, 0.36, 10), matPants); shin.position.set(0.32, 0.33, zLeg); chairBody.add(shin);
+      });
+      const arrowGroup = new THREE.Group(); arrowGroup.position.set(0, 1.48, 0); root.add(arrowGroup);
+      const matArr = new THREE.MeshStandardMaterial({ color: arrowHex, emissive: arrowHex, emissiveIntensity: 0.75, roughness: 0.25 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.7, 10), matArr); shaft.rotation.z = Math.PI / 2; shaft.position.x = -0.35; arrowGroup.add(shaft);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 12), matArr); cone.rotation.z = Math.PI / 2; cone.position.x = -0.78; arrowGroup.add(cone);
+      scene.add(root);
+      return { root, tiltGroup, torsoGroup, armL, armR, rearL, rearR, frontL, frontR, arrowGroup };
+    }
+
+    const userSteep = createWheelchairUser('#fb7185', '#be123c', '#f43f5e');
+    const userLong = createWheelchairUser('#fbbf24', '#b45309', '#f59e0b');
+    const userSwitch = createWheelchairUser('#34d399', '#047857', '#10b981');
+
+    const tagsLayer = document.getElementById('tags-layer');
+    const tagDefs = [
+      { text: 'CASE 1: STEEP STRAIGHT (5.0m)', color: 'border-rose-400/70 text-rose-200', pos: new THREE.Vector3(2.8, 2.2, Z_STEEP) },
+      { text: 'CASE 2: LONG STRAIGHT (19.2m)', color: 'border-amber-400/70 text-amber-200', pos: new THREE.Vector3(10.0, 2.2, Z_LONG) },
+      { text: 'CASE 3: SWITCHBACK (12.1m + REST)', color: 'border-emerald-400/70 text-emerald-200', pos: new THREE.Vector3(5.5, 2.3, landZCenter) }
+    ];
+    tagDefs.forEach((td) => {
+      const el = document.createElement('div');
+      el.className = `world-tag glass-panel px-2.5 py-1 rounded-lg text-[11px] font-bold tracking-wide border ${td.color}`;
+      el.textContent = td.text; tagsLayer.appendChild(el); td.el = el;
+    });
+
+    const appState = { t: 0, playing: true, speed: 1.0, mass: 95, autoCamera: true, showArrows: true, showTags: true };
+    const SCENES = [
+      { idx: 0, start: 0, end: 10, name: 'Scene 1: 3 Ramp Cases — Same Target Height H' },
+      { idx: 1, start: 10, end: 28, name: 'Scene 2: Steep Straight Ramp — High Force & Tip-Over!' },
+      { idx: 2, start: 28, end: 44, name: 'Scene 3: Long Gentle Straight — Space & Fatigue Issue' },
+      { idx: 3, start: 44, end: 71, name: 'Scene 4: Switchback Ramp — Low Force & Flat Rest Landing' },
+      { idx: 4, start: 71, end: 82, name: 'Scene 5: Side-by-Side Comparison & Calculus I Takeaway' }
+    ];
+
+    const scrubber = document.getElementById('timeline-scrubber'), timeCurrentEl = document.getElementById('time-current');
+    const sceneBadge = document.getElementById('scene-badge'), activeCaseName = document.getElementById('active-case-name');
+    const activeForceVal = document.getElementById('active-force-val'), staminaPct = document.getElementById('stamina-pct');
+    const staminaBar = document.getElementById('stamina-bar'), statusNote = document.getElementById('status-note');
+    const comicBubble = document.getElementById('comic-bubble'), restBubble = document.getElementById('rest-bubble');
+    const summaryOverlay = document.getElementById('summary-overlay'), camModePill = document.getElementById('cam-mode-pill');
+    const btnPlay = document.getElementById('btn-play'), iconPlay = document.getElementById('icon-play'), iconPause = document.getElementById('icon-pause');
+    const btnRestart = document.getElementById('btn-restart'), btnToggleHud = document.getElementById('btn-toggle-hud'), hudPanel = document.getElementById('hud-panel');
+    const btnReplayFall = document.getElementById('btn-replay-fall'), sliderMass = document.getElementById('slider-mass');
+    const lblMass = document.getElementById('lbl-mass'), lblFSteep = document.getElementById('lbl-f-steep'), lblFGentle = document.getElementById('lbl-f-gentle');
+    const chkAutocam = document.getElementById('chk-autocam'), chkArrows = document.getElementById('chk-arrows'), chkTags = document.getElementById('chk-tags');
+
+    function updateForceLabels() {
+      lblMass.textContent = `${appState.mass} kg`;
+      lblFSteep.textContent = `${(appState.mass * G_ACCEL * Math.sin(ANG_STEEP)).toFixed(0)} N`;
+      lblFGentle.textContent = `${(appState.mass * G_ACCEL * Math.sin(ANG_GENTLE)).toFixed(0)} N`;
+    }
+    updateForceLabels();
+
+    btnToggleHud.addEventListener('click', () => hudPanel.classList.toggle('hidden'));
+    btnPlay.addEventListener('click', () => { appState.playing = !appState.playing; iconPlay.classList.toggle('hidden', appState.playing); iconPause.classList.toggle('hidden', !appState.playing); });
+    btnRestart.addEventListener('click', () => { appState.t = 0; appState.playing = true; iconPlay.classList.add('hidden'); iconPause.classList.remove('hidden'); });
+    btnReplayFall.addEventListener('click', () => { appState.t = 11.5; appState.playing = true; appState.autoCamera = true; chkAutocam.checked = true; camModePill.textContent = 'AUTO CAM'; iconPlay.classList.add('hidden'); iconPause.classList.remove('hidden'); });
+    scrubber.addEventListener('input', (e) => { appState.t = parseFloat(e.target.value); });
+    sliderMass.addEventListener('input', (e) => { appState.mass = parseFloat(e.target.value); updateForceLabels(); });
+    chkAutocam.addEventListener('change', (e) => { appState.autoCamera = e.target.checked; camModePill.textContent = appState.autoCamera ? 'AUTO CAM' : 'FREE ORBIT'; });
+    chkArrows.addEventListener('change', (e) => { appState.showArrows = e.target.checked; });
+    chkTags.addEventListener('change', (e) => { appState.showTags = e.target.checked; });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        appState.speed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach((b) => { b.className = 'speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition'; });
+        btn.className = 'speed-btn px-2 py-1 rounded-md bg-sky-500/25 text-sky-300 font-semibold transition';
+      });
+    });
+    document.querySelectorAll('.scene-pill').forEach((pill) => { pill.addEventListener('click', () => { appState.t = parseFloat(pill.dataset.time); }); });
+    controls.addEventListener('start', () => { if (appState.autoCamera) { appState.autoCamera = false; chkAutocam.checked = false; camModePill.textContent = 'FREE ORBIT'; } });
+    window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); });
+
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+    function smoothstep(x) { const c = clamp01(x); return c * c * (3 - 2 * c); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function formatTime(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
+
+    const camPosTarget = new THREE.Vector3(), camLookTarget = new THREE.Vector3(), tmpVec = new THREE.Vector3();
+    function projectToScreen(worldPos, el) {
+      tmpVec.copy(worldPos).project(camera);
+      if (tmpVec.z < 1.0) { el.style.left = `${(tmpVec.x * 0.5 + 0.5) * window.innerWidth}px`; el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * window.innerHeight}px`; return true; }
+      return false;
+    }
+
+    function updateSimulation(dt) {
+      if (appState.playing) {
+        appState.t += dt * appState.speed;
+        if (appState.t >= TOTAL_DURATION) { appState.t = TOTAL_DURATION; appState.playing = false; iconPlay.classList.remove('hidden'); iconPause.classList.add('hidden'); }
+      }
+      const t = appState.t;
+      scrubber.value = t; timeCurrentEl.textContent = formatTime(t);
+      const activeScene = SCENES.find((s) => t >= s.start && t <= s.end) || SCENES[4];
+      sceneBadge.textContent = activeScene.name;
+      document.querySelectorAll('.scene-pill').forEach((pill, i) => {
+        pill.className = i === activeScene.idx
+          ? 'scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/25 text-sky-300 border border-sky-400/50 transition'
+          : 'scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition';
+      });
+
+      const fSteep = appState.mass * G_ACCEL * Math.sin(ANG_STEEP);
+      const fGentle = appState.mass * G_ACCEL * Math.sin(ANG_GENTLE);
+
+      userSteep.root.rotation.y = Math.PI;
+      let steepFrac = 0, showComic = false;
+      if (t < 10.5) {
+        userSteep.root.position.set(0.2 + RUN_STEEP + 0.9, 0, Z_STEEP); userSteep.root.rotation.z = 0; userSteep.tiltGroup.rotation.z = 0; userSteep.torsoGroup.rotation.z = 0; userSteep.armL.rotation.z = userSteep.armR.rotation.z = 0;
+      } else if (t < 16.5) {
+        const u = clamp01((t - 10.5) / 6.0); steepFrac = 0.52 * (1 - Math.pow(1 - u, 2.2));
+        userSteep.root.position.set(lerp(0.2 + RUN_STEEP, 0.2, steepFrac), lerp(0, H, steepFrac), Z_STEEP);
+        userSteep.root.rotation.z = ANG_STEEP; userSteep.tiltGroup.rotation.z = 0;
+        const push = Math.sin(t * 9.0); userSteep.torsoGroup.rotation.z = -0.22 + push * 0.08; userSteep.armL.rotation.z = userSteep.armR.rotation.z = push * 0.55; userSteep.rearL.rotation.z = userSteep.rearR.rotation.z = -steepFrac * 18;
+      } else if (t < 18.0) {
+        const u = smoothstep((t - 16.5) / 1.5); steepFrac = lerp(0.52, 0.49, u);
+        userSteep.root.position.set(lerp(0.2 + RUN_STEEP, 0.2, steepFrac), lerp(0, H, steepFrac), Z_STEEP);
+        userSteep.root.rotation.z = ANG_STEEP; userSteep.tiltGroup.rotation.z = lerp(0, 1.38, u * u);
+        userSteep.armL.rotation.z = 2.4 + Math.sin(t * 28) * 0.45; userSteep.armR.rotation.z = 2.4 - Math.sin(t * 28) * 0.45; userSteep.torsoGroup.rotation.z = 0.15; showComic = true;
+      } else {
+        const dtFall = t - 18.0, slideU = smoothstep(dtFall / 1.4); steepFrac = lerp(0.49, 0.34, slideU);
+        const bounce = dtFall < 1.2 ? Math.abs(Math.sin(dtFall * 9.5)) * Math.exp(-dtFall * 3.0) * 0.16 : 0;
+        userSteep.root.position.set(lerp(0.2 + RUN_STEEP, 0.2, steepFrac), lerp(0, H, steepFrac) + bounce, Z_STEEP);
+        userSteep.root.rotation.z = ANG_STEEP; userSteep.tiltGroup.rotation.z = 1.46 - bounce * 0.7;
+        userSteep.armL.rotation.z = 2.2 + Math.sin(t * 5) * 0.12; userSteep.armR.rotation.z = 2.1 - Math.sin(t * 5) * 0.12; userSteep.torsoGroup.rotation.z = 0.22; showComic = t < 23.0;
+      }
+      userSteep.arrowGroup.visible = appState.showArrows && t >= 10.5 && t < 27.5; userSteep.arrowGroup.scale.set(1.65, 1.25, 1.25);
+      comicBubble.style.opacity = (showComic && projectToScreen(userSteep.root.position.clone().add(new THREE.Vector3(0, 1.15, 0)), comicBubble)) ? '1' : '0';
+
+      userLong.root.rotation.y = Math.PI;
+      if (t < 28.0) { userLong.root.position.set(0.2 + RUN_LONG + 0.8, 0, Z_LONG); userLong.root.rotation.z = 0; }
+      else {
+        const u = clamp01((t - 28.0) / 14.0);
+        userLong.root.position.set(lerp(0.2 + RUN_LONG, 0.2, u), lerp(0, H, u), Z_LONG); userLong.root.rotation.z = ANG_GENTLE;
+        const push = Math.sin(t * 6.5); userLong.armL.rotation.z = userLong.armR.rotation.z = u < 1 ? push * 0.4 : 0; userLong.torsoGroup.rotation.z = u < 1 ? -0.08 + push * 0.04 : 0; userLong.rearL.rotation.z = userLong.rearR.rotation.z = -u * 66;
+      }
+      userLong.arrowGroup.visible = appState.showArrows && t >= 28.0 && t < 44.0; userLong.arrowGroup.scale.set(0.75, 0.85, 0.85);
+
+      let showRestBubble = false, breathGlow = 0;
+      if (t < 44.0) { userSwitch.root.position.set(SW_START_X - 0.6, 0, Z_SW_RUN1); userSwitch.root.rotation.set(0, 0, 0); userSwitch.armL.rotation.z = userSwitch.armR.rotation.z = 0; }
+      else if (t < 52.0) {
+        const u = smoothstep((t - 44.0) / 8.0), x = lerp(SW_START_X, SW_LAND_X0 + 0.9, u);
+        const y = x <= SW_LAND_X0 ? lerp(0, H / 2, clamp01((x - SW_START_X) / SW_RUN_LEN)) : H / 2;
+        userSwitch.root.position.set(x, y, Z_SW_RUN1); userSwitch.root.rotation.set(0, 0, x <= SW_LAND_X0 ? ANG_GENTLE : 0);
+        const push = Math.sin(t * 6.0); userSwitch.armL.rotation.z = userSwitch.armR.rotation.z = push * 0.35; userSwitch.rearL.rotation.z = userSwitch.rearR.rotation.z = -u * 34;
+      } else if (t < 59.5) {
+        userSwitch.root.position.set(SW_LAND_X0 + 1.05, H / 2, Z_SW_RUN1); userSwitch.root.rotation.set(0, 0, 0);
+        userSwitch.torsoGroup.rotation.z = Math.sin((t - 52.0) * 3.2) * 0.04; userSwitch.armL.rotation.z = userSwitch.armR.rotation.z = -0.15;
+        showRestBubble = true; breathGlow = 0.5 + 0.4 * Math.sin(t * 4.5);
+        const rs = 1.0 + 0.25 * Math.sin(t * 3.5); breathRing.scale.set(rs, rs, 1);
+      } else if (t < 62.5) {
+        const u = smoothstep((t - 59.5) / 3.0), ang = lerp(0, Math.PI, u), radZ = (Z_SW_RUN1 - Z_SW_RUN2) / 2;
+        userSwitch.root.position.set(SW_LAND_X0 + 1.05 + Math.sin(ang) * 0.45, H / 2, landZCenter + Math.cos(ang) * radZ);
+        userSwitch.root.rotation.set(0, ang, 0); userSwitch.torsoGroup.rotation.z = 0; userSwitch.rearL.rotation.z = -34 - u * 6; userSwitch.rearR.rotation.z = -34 + u * 6;
+      } else if (t < 70.5) {
+        const u = smoothstep((t - 62.5) / 8.0), x = lerp(SW_LAND_X0, SW_START_X - 1.4, u);
+        const y = x >= SW_START_X ? lerp(H / 2, H, clamp01((SW_LAND_X0 - x) / SW_RUN_LEN)) : H;
+        userSwitch.root.position.set(x, y, Z_SW_RUN2); userSwitch.root.rotation.set(0, Math.PI, x >= SW_START_X ? ANG_GENTLE : 0);
+        const push = Math.sin(t * 6.0); userSwitch.armL.rotation.z = userSwitch.armR.rotation.z = x >= SW_START_X ? push * 0.35 : 0; userSwitch.rearL.rotation.z = userSwitch.rearR.rotation.z = -34 - u * 34;
+      } else {
+        userSwitch.root.position.set(SW_START_X - 1.4, H, Z_SW_RUN2); userSwitch.root.rotation.set(0, Math.PI, 0);
+        userSwitch.armL.rotation.z = 2.6 + Math.sin(t * 8) * 0.15; userSwitch.armR.rotation.z = 2.6 - Math.sin(t * 8) * 0.15;
+      }
+      breathRingMat.opacity = breathGlow;
+      userSwitch.arrowGroup.visible = appState.showArrows && ((t >= 44.0 && t < 52.0) || (t >= 62.5 && t < 70.5)); userSwitch.arrowGroup.scale.set(0.75, 0.85, 0.85);
+      restBubble.style.opacity = (showRestBubble && projectToScreen(userSwitch.root.position.clone().add(new THREE.Vector3(0, 1.55, 0)), restBubble)) ? '1' : '0';
+
+      let stamina = 100;
+      if (t < 10.0) { activeCaseName.textContent = '3-Case Overview'; activeCaseName.className = 'text-sky-300'; activeForceVal.textContent = `Height H = ${H.toFixed(1)} m`; statusNote.textContent = 'Comparing Steep Straight, Long Straight & Switchback.'; }
+      else if (t < 28.0) { activeCaseName.textContent = 'Case 1: Steep Straight'; activeCaseName.className = 'text-rose-400'; activeForceVal.textContent = `F = ${fSteep.toFixed(0)} N (HIGH!)`; stamina = t < 16.5 ? lerp(100, 8, clamp01((t - 10.5) / 6.0)) : 5; statusNote.textContent = t < 16.5 ? 'Extreme uphill force! Rapid fatigue...' : 'TIPPED OVER! Steep angle causes rearward instability!'; }
+      else if (t < 44.0) { activeCaseName.textContent = 'Case 2: Long Straight'; activeCaseName.className = 'text-amber-300'; activeForceVal.textContent = `F = ${fGentle.toFixed(0)} N (Low)`; stamina = lerp(100, 32, clamp01((t - 28.0) / 14.0)); statusNote.textContent = 'Manageable force, but 19.2m non-stop climb wastes space.'; }
+      else if (t < 71.0) {
+        activeCaseName.textContent = 'Case 3: Switchback'; activeCaseName.className = 'text-emerald-400';
+        if (t < 52.0) { activeForceVal.textContent = `F = ${fGentle.toFixed(0)} N (Low)`; stamina = lerp(100, 62, clamp01((t - 44.0) / 8.0)); statusNote.textContent = 'Climbing Run 1 gently at 1:12 slope...'; }
+        else if (t < 59.5) { activeForceVal.textContent = 'F = 0 N (Flat 0°!)'; stamina = lerp(62, 100, clamp01((t - 52.5) / 6.0)); statusNote.textContent = 'REST LANDING: User pauses to breathe & recover safely!'; }
+        else if (t < 62.5) { activeForceVal.textContent = 'F = 0 N (180° Turn)'; stamina = 100; statusNote.textContent = 'Turning 180° on level landing...'; }
+        else { activeForceVal.textContent = `F = ${fGentle.toFixed(0)} N (Low)`; stamina = lerp(100, 68, clamp01((t - 62.5) / 8.0)); statusNote.textContent = 'Finishing Run 2 comfortably with full energy!'; }
+      } else { activeCaseName.textContent = 'Switchback Wins!'; activeCaseName.className = 'text-emerald-300'; activeForceVal.textContent = 'F_gentle ≈ 27% of F_steep'; statusNote.textContent = 'Low force + Compact footprint + Safe breathing rest.'; }
+
+      staminaPct.textContent = `${Math.round(stamina)}%`; staminaBar.style.width = `${stamina}%`;
+      staminaBar.className = stamina < 25 ? 'h-full bg-rose-500 transition-all duration-150' : (stamina < 55 ? 'h-full bg-amber-400 transition-all duration-150' : 'h-full bg-emerald-400 transition-all duration-150');
+      staminaPct.className = stamina < 25 ? 'text-rose-400 font-semibold' : (stamina < 55 ? 'text-amber-300 font-semibold' : 'text-emerald-400 font-semibold');
+      summaryOverlay.style.opacity = t >= 75.0 ? String(smoothstep((t - 75.0) / 2.2)) : '0';
+
+      if (appState.autoCamera) {
+        if (t < 10.0) { const u = smoothstep(t / 10.0); camPosTarget.set(lerp(18, 22, u), lerp(11.5, 9.5, u), lerp(17, -11, u)); camLookTarget.set(6.5, 1.0, 1.0); }
+        else if (t < 20.5) { camPosTarget.set(userSteep.root.position.x + 2.6, userSteep.root.position.y + 1.9, Z_STEEP + 3.6); camLookTarget.copy(userSteep.root.position).add(new THREE.Vector3(-0.2, 0.7, 0)); }
+        else if (t < 28.0) { const bPos = boardSteep.position.clone().add(new THREE.Vector3(0, 1.65, 0)); const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), boardSteep.rotation.y); camPosTarget.copy(bPos).addScaledVector(fwd, 2.85); camLookTarget.copy(bPos); }
+        else if (t < 37.5) { const u = smoothstep((t - 28.0) / 9.5); camPosTarget.set(lerp(22.5, 7.5, u), lerp(4.2, 5.8, u), Z_LONG + 6.5); camLookTarget.copy(userLong.root.position).add(new THREE.Vector3(0, 0.6, 0)); }
+        else if (t < 44.0) { const bPos = boardLong.position.clone().add(new THREE.Vector3(0, 1.65, 0)); const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), boardLong.rotation.y); camPosTarget.copy(bPos).addScaledVector(fwd, 2.85); camLookTarget.copy(bPos); }
+        else if (t < 54.0) { camPosTarget.set(userSwitch.root.position.x + 2.4, userSwitch.root.position.y + 2.1, Z_SW_RUN1 + 4.2); camLookTarget.copy(userSwitch.root.position).add(new THREE.Vector3(0.4, 0.6, 0)); }
+        else if (t < 59.5) { const bPos = boardSwitch.position.clone().add(new THREE.Vector3(0, 1.65, 0)); const fwd = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), boardSwitch.rotation.y); camPosTarget.copy(bPos).addScaledVector(fwd, 2.85); camLookTarget.copy(bPos); }
+        else if (t < 71.0) { camPosTarget.set(userSwitch.root.position.x + 3.6, userSwitch.root.position.y + 2.4, Z_SW_RUN2 + 5.2); camLookTarget.copy(userSwitch.root.position).add(new THREE.Vector3(-0.4, 0.6, 0)); }
+        else { camPosTarget.set(22.5, 14.5, 15.5); camLookTarget.set(7.5, 1.0, 1.2); }
+        camera.position.lerp(camPosTarget, Math.min(1, dt * 3.8)); controls.target.lerp(camLookTarget, Math.min(1, dt * 4.5));
+      }
+      controls.update();
+
+      const isZoomedBoard = (t >= 20.5 && t < 28.0) || (t >= 37.5 && t < 44.0) || (t >= 54.0 && t < 59.5);
+      const showTagsNow = appState.showTags && !isZoomedBoard && t < 74.5;
+      tagsLayer.style.display = showTagsNow ? 'block' : 'none';
+      if (showTagsNow) { tagDefs.forEach((td) => { td.el.style.opacity = projectToScreen(td.pos, td.el) ? '1' : '0'; }); }
+    }
+
+    let prevTime = performance.now();
+    function animate(now) { requestAnimationFrame(animate); const dt = Math.min(0.05, (now - prevTime) / 1000); prevTime = now; updateSimulation(dt); renderer.render(scene, camera); }
+    function startSim() { prevTime = performance.now(); requestAnimationFrame(animate); }
+    if (document.readyState === 'complete') startSim(); else window.addEventListener('load', startSim, { once: true });
+  </script>
+</body>
+</html></textarea>
+
+  <!-- ===================================================================== -->
+  <!-- EMBEDDED SIMULATION 2: MOTORIZED STEPPED-ARM ASSISTANCE (3D)          -->
+  <!-- ===================================================================== -->
+  <textarea id="src-motorized3d" style="display:none;"><!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Motorized Wheelchair Ramp Assistance System — 3D Engineering Animation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; font-family: 'Inter', system-ui, sans-serif; background: #0b1120; color: #e2e8f0; user-select: none; }
+    #canvas-container { position: fixed; inset: 0; width: 100%; height: 100%; }
+    .glass-panel { background: rgba(15, 23, 42, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(148, 163, 184, 0.18); }
+    input[type="range"].scrubber { -webkit-appearance: none; appearance: none; background: rgba(51, 65, 85, 0.8); height: 6px; border-radius: 999px; outline: none; cursor: pointer; }
+    input[type="range"].scrubber::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #38bdf8; border: 2px solid #0f172a; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25); }
+    .callout-label { position: absolute; transform: translate(-50%, -100%); pointer-events: none; transition: opacity 0.25s ease; z-index: 15; }
+    .callout-box { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.55); color: #f8fafc; padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; white-space: nowrap; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45); }
+    .callout-sub { display: block; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 400; color: #94a3b8; }
+    .callout-stem { width: 1.5px; height: 16px; background: rgba(56, 189, 248, 0.75); margin: 0 auto; }
+    .callout-dot { width: 6px; height: 6px; border-radius: 50%; background: #38bdf8; margin: 0 auto; box-shadow: 0 0 8px #38bdf8; }
+    .dim-label { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 14; background: rgba(2, 6, 23, 0.86); border: 1px solid rgba(52, 211, 153, 0.65); color: #6ee7b7; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 4px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.5); transition: opacity 0.2s ease; }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+  <div id="dims-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+  <div id="split-overlay" class="fixed inset-0 pointer-events-none z-10 hidden">
+    <div class="absolute top-0 bottom-0 left-1/2 w-[2px] -translate-x-1/2 bg-sky-400/70 shadow-[0_0_12px_rgba(56,189,248,0.8)]"></div>
+    <div class="absolute top-20 left-4 glass-panel px-3 py-1.5 rounded-lg text-xs font-semibold text-sky-300 tracking-wide">EXTERIOR VIEW — WHEELCHAIR &amp; RAIL CUTAWAY</div>
+    <div class="absolute top-20 left-[calc(50%+16px)] glass-panel px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 tracking-wide">INTERNAL DRIVETRAIN — SYNCHRONIZED CUTAWAY</div>
+  </div>
+  <div class="fixed top-3 left-3 z-20 flex flex-col gap-1.5 max-w-md pointer-events-none">
+    <div class="glass-panel rounded-xl px-3.5 py-2.5 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
+        <h1 class="text-xs sm:text-sm font-bold tracking-tight text-white">MOTORIZED WHEELCHAIR RAMP ASSISTANCE SYSTEM</h1>
+      </div>
+      <div class="mt-1 flex flex-wrap items-center gap-2">
+        <span id="scene-badge" class="text-[11px] font-mono font-semibold text-sky-300 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-md">Scene 1: Introduction</span>
+        <span id="kinematics-badge" class="text-[11px] font-mono text-slate-300 bg-slate-800/80 px-2 py-0.5 rounded-md">Brake: Clamped</span>
+      </div>
+    </div>
+    <div class="glass-panel rounded-lg px-2.5 py-1 text-[10.5px] text-amber-300/95 border-amber-500/30 w-fit">
+      Conceptual Dimensions &mdash; Pending Site/Chair Measurement &bull; Not Structurally Validated
+    </div>
+  </div>
+  <div class="fixed top-3 right-3 z-20 flex flex-col items-end gap-2">
+    <button id="btn-toggle-hud" class="glass-panel hover:bg-slate-800/90 text-slate-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition"><span>CAD Controls</span></button>
+    <div id="hud-panel" class="glass-panel rounded-2xl p-3.5 w-72 space-y-2.5 text-xs shadow-2xl max-h-[75vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+        <span class="font-semibold text-slate-300 uppercase tracking-wider text-[10px]">Stepped Arm &amp; Chair Config</span>
+        <span id="cam-mode-pill" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">AUTO CAM</span>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button id="btn-cfg-a" class="py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition">Config A (Small R)</button>
+        <button id="btn-cfg-b" class="py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">Config B (Large R)</button>
+      </div>
+      <div class="bg-slate-900/70 border border-slate-700/60 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex justify-between items-center text-[11px]">
+          <span class="text-slate-300 font-medium">Telescopic Extension (&Delta;L)</span>
+          <span id="lbl-ext-val" class="font-mono text-emerald-400">L_min (0%)</span>
+        </div>
+        <input id="slider-extension" type="range" min="0" max="1" step="0.01" value="0" class="scrubber w-full" />
+        <div class="flex justify-between text-[10px] font-mono text-slate-400"><span>Clearance c:</span><span id="lbl-clearance-val" class="text-emerald-300">SAFE</span></div>
+      </div>
+      <button id="btn-internal-loop" class="w-full py-2 px-3 rounded-xl font-semibold text-xs bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 transition flex items-center justify-between">
+        <span>Internal Mechanism Loop</span><span id="loop-ind" class="w-2 h-2 rounded-full bg-slate-500"></span>
+      </button>
+      <div class="space-y-1 pt-1">
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Auto-Camera (Cinematic)</span><input id="chk-autocam" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Dimension Annotations</span><input id="chk-dims" type="checkbox" checked class="accent-emerald-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Exploded Arm View</span><input id="chk-explode-arm" type="checkbox" class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Cutaway Housing X-Ray</span><input id="chk-cutaway" type="checkbox" class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Exploded Gearbox View</span><input id="chk-explode" type="checkbox" class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Force-Transfer Arrows</span><input id="chk-arrows" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Component Labels</span><input id="chk-labels" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" /></label>
+        <label class="flex items-center justify-between p-1.5 rounded-lg hover:bg-slate-800/60 cursor-pointer"><span class="text-slate-200">Synchronized Split-Screen</span><input id="chk-split" type="checkbox" class="accent-sky-400 w-4 h-4 rounded" /></label>
+      </div>
+    </div>
+  </div>
+  <div id="title-overlay" class="fixed inset-0 pointer-events-none z-15 flex items-center justify-center opacity-0 transition-opacity duration-1000">
+    <div class="glass-panel rounded-2xl px-8 py-6 text-center max-w-2xl mx-4 border-sky-400/30 shadow-2xl">
+      <div class="text-[11px] font-mono uppercase tracking-[0.25em] text-sky-400 mb-2">Conceptual Mechanical Engineering Prototype</div>
+      <h2 class="text-xl sm:text-3xl font-bold text-white tracking-tight">MOTORIZED WHEELCHAIR RAMP ASSISTANCE SYSTEM</h2>
+      <p class="mt-2 text-sm sm:text-base text-slate-300">Adjustable Stepped Support Arm Concept</p>
+      <div class="mt-4 pt-3 border-t border-slate-700/70 text-[11px] text-amber-300/90 font-mono">Conceptual Visualization &mdash; Not Structurally Validated</div>
+    </div>
+  </div>
+  <div class="fixed bottom-3 left-3 right-3 z-20 max-w-6xl mx-auto">
+    <div class="glass-panel rounded-2xl px-4 py-3 shadow-2xl flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-play" class="w-9 h-9 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center transition shadow-md">
+            <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+            <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          </button>
+          <button id="btn-restart" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition border border-slate-700">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          </button>
+        </div>
+        <div class="flex items-center bg-slate-800/90 rounded-lg p-0.5 border border-slate-700/80 text-[11px] font-mono">
+          <button data-speed="0.5" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">0.5x</button>
+          <button data-speed="1" class="speed-btn px-2 py-1 rounded-md bg-sky-500/25 text-sky-300 font-semibold transition">1x</button>
+          <button data-speed="1.5" class="speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition">1.5x</button>
+        </div>
+        <div class="flex-1 flex items-center gap-3 min-w-[180px]">
+          <span id="time-current" class="font-mono text-xs text-sky-300 w-10 text-right">00:00</span>
+          <input id="timeline-scrubber" type="range" min="0" max="92" step="0.05" value="0" class="scrubber flex-1" />
+          <span class="font-mono text-xs text-slate-400 w-10">01:32</span>
+        </div>
+      </div>
+      <div id="scene-pills" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button data-time="0" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">1. Overview</button>
+        <button data-time="11" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">2. Docking</button>
+        <button data-time="23" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">3. Telescopic Arm</button>
+        <button data-time="41" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">4. Uphill Climb</button>
+        <button data-time="52" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">5. Internal Drivetrain</button>
+        <button data-time="69" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">6. Split-Screen</button>
+        <button data-time="80" class="scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition">7. Arrival</button>
+      </div>
+    </div>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const TOTAL_DURATION = 92.0, RAMP_RUN = 12.0, RAMP_RISE = 1.65;
+    const RAMP_LEN = Math.hypot(RAMP_RUN, RAMP_RISE), RAMP_ANGLE = Math.atan2(RAMP_RISE, RAMP_RUN);
+    const RAIL_Z = -1.02, RAIL_N = 0.56, S_IDLER = 0.45, S_DRIVE = RAMP_LEN - 0.35;
+    const R_SPROCKET = 0.16, R_WHEEL_A = 0.27, R_WHEEL_B = 0.36, R_FRONT_WHEEL = 0.10, MAX_EXT_DL = 0.22, GEAR_RATIO = 26 / 10;
+
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b1120'); scene.fog = new THREE.FogExp2('#0b1120', 0.022);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const mainCamera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    mainCamera.position.set(-5.5, 4.8, 9.5);
+    const splitCamera = new THREE.PerspectiveCamera(40, (window.innerWidth / 2) / window.innerHeight, 0.05, 80);
+    const controls = new OrbitControls(mainCamera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.06; controls.maxPolarAngle = Math.PI * 0.49;
+    controls.minDistance = 0.8; controls.maxDistance = 32; controls.target.set(3.5, 1.3, 0);
+
+    scene.add(new THREE.HemisphereLight('#bae6fd', '#1e293b', 0.75));
+    const sunLight = new THREE.DirectionalLight('#fffbeb', 1.65); sunLight.position.set(10, 16, 12); sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048); sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 45;
+    sunLight.shadow.camera.left = -16; sunLight.shadow.camera.right = 18; sunLight.shadow.camera.top = 12; sunLight.shadow.camera.bottom = -8; sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.55); rimLight.position.set(-10, 8, -10); scene.add(rimLight);
+
+    const matConcrete = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.88, metalness: 0.05 });
+    const matGround = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.92, metalness: 0.05 });
+    const matBuilding = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.78, metalness: 0.1 });
+    const matGlass = new THREE.MeshPhysicalMaterial({ color: '#38bdf8', roughness: 0.15, metalness: 0.1, transmission: 0.55, transparent: true, opacity: 0.45 });
+    const matBrushedSteel = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.32, metalness: 0.85 });
+    const matDarkSteel = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.42, metalness: 0.78 });
+    const matGearPinion = new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.35, metalness: 0.72 });
+    const matGearOutput = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.3, metalness: 0.85 });
+    const matMotorBlue = new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.4, metalness: 0.55 });
+    const matBrakeRed = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.4, metalness: 0.35 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.9, metalness: 0.05 });
+    const matFabric = new THREE.MeshStandardMaterial({ color: '#1e3a5f', roughness: 0.85, metalness: 0.05 });
+    const matChairFrame = new THREE.MeshStandardMaterial({ color: '#38bdf8', roughness: 0.3, metalness: 0.75 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: '#d6a47c', roughness: 0.7, metalness: 0.05 });
+    const matJacket = new THREE.MeshStandardMaterial({ color: '#334155', roughness: 0.8, metalness: 0.05 });
+    const matPants = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85, metalness: 0.05 });
+    const matLockLED = new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#f59e0b', emissiveIntensity: 1.4, roughness: 0.2 });
+    const matArrowGlow = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0ea5e9', emissiveIntensity: 0.9, roughness: 0.25 });
+    const matHousingShell = new THREE.MeshPhysicalMaterial({ color: '#64748b', roughness: 0.32, metalness: 0.65, transparent: true, opacity: 1.0, depthWrite: true });
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(70, 50), matGround); ground.rotation.x = -Math.PI / 2; ground.position.set(6, -0.01, 0); ground.receiveShadow = true; scene.add(ground);
+    const gridHelper = new THREE.GridHelper(60, 60, '#334155', '#1e293b'); gridHelper.position.set(6, 0.0, 0); scene.add(gridHelper);
+    const lowerLanding = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.12, 3.2), matConcrete); lowerLanding.position.set(-3.2, -0.06, 0); lowerLanding.receiveShadow = true; scene.add(lowerLanding);
+    const upperLanding = new THREE.Mesh(new THREE.BoxGeometry(6.5, RAMP_RISE, 3.6), matConcrete); upperLanding.position.set(RAMP_RUN + 3.25, RAMP_RISE / 2, 0); upperLanding.receiveShadow = true; upperLanding.castShadow = true; scene.add(upperLanding);
+    const rampShape = new THREE.Shape(); rampShape.moveTo(0, 0); rampShape.lineTo(RAMP_RUN, 0); rampShape.lineTo(RAMP_RUN, RAMP_RISE); rampShape.closePath();
+    const rampGeo = new THREE.ExtrudeGeometry(rampShape, { depth: 2.3, bevelEnabled: false }); rampGeo.translate(0, 0, -1.15);
+    const rampMesh = new THREE.Mesh(rampGeo, matConcrete); rampMesh.receiveShadow = true; rampMesh.castShadow = true; scene.add(rampMesh);
+
+    const facadeGroup = new THREE.Group(); facadeGroup.position.set(RAMP_RUN + 6.5, RAMP_RISE, 0); scene.add(facadeGroup);
+    const facadeWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.2, 8.0), matBuilding); facadeWall.position.set(0.3, 2.6, 0); facadeWall.receiveShadow = true; facadeWall.castShadow = true; facadeGroup.add(facadeWall);
+    const entranceDoor = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.5, 2.1), matGlass); entranceDoor.position.set(-0.02, 1.25, 0); facadeGroup.add(entranceDoor);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 3.6), matDarkSteel); canopy.position.set(-1.3, 2.85, 0); canopy.castShadow = true; facadeGroup.add(canopy);
+
+    const rampGroup = new THREE.Group(); rampGroup.rotation.z = RAMP_ANGLE; scene.add(rampGroup);
+    const oppRail = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, RAMP_LEN, 12), matBrushedSteel); oppRail.rotation.z = Math.PI / 2; oppRail.position.set(RAMP_LEN / 2, 0.88, 1.05); rampGroup.add(oppRail);
+    for (let i = 0; i <= 5; i++) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.88, 10), matDarkSteel); post.position.set((i / 5) * RAMP_LEN, 0.44, 1.05); rampGroup.add(post); }
+    for (let i = 0; i <= 6; i++) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, RAIL_N, 0.08), matDarkSteel); post.position.set(0.25 + (i / 6) * (RAMP_LEN - 0.5), RAIL_N / 2, RAIL_Z - 0.06); post.castShadow = true; rampGroup.add(post); }
+    const railUpper = new THREE.Mesh(new THREE.BoxGeometry(RAMP_LEN, 0.055, 0.07), matBrushedSteel); railUpper.position.set(RAMP_LEN / 2, RAIL_N + 0.19, RAIL_Z - 0.04); rampGroup.add(railUpper);
+    const railLower = new THREE.Mesh(new THREE.BoxGeometry(RAMP_LEN, 0.055, 0.07), matBrushedSteel); railLower.position.set(RAMP_LEN / 2, RAIL_N - 0.19, RAIL_Z - 0.04); rampGroup.add(railLower);
+    const railHousing = new THREE.Mesh(new THREE.BoxGeometry(RAMP_LEN + 0.3, 0.48, 0.24), matHousingShell); railHousing.position.set(RAMP_LEN / 2, RAIL_N, RAIL_Z - 0.02); rampGroup.add(railHousing);
+    const driveHousing = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.72, 0.68), matHousingShell); driveHousing.position.set(S_DRIVE + 0.12, RAIL_N + 0.04, RAIL_Z - 0.08); rampGroup.add(driveHousing);
+
+    function createToothedWheel(pitchR, thickness, teeth, mat) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(pitchR * 0.88, pitchR * 0.88, thickness, 24), mat); body.rotation.x = Math.PI / 2; body.castShadow = true; g.add(body);
+      const toothW = (2 * Math.PI * pitchR) / (teeth * 2.2), toothH = pitchR * 0.22;
+      for (let i = 0; i < teeth; i++) {
+        const ang = (i / teeth) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(toothH, toothW, thickness * 0.92), mat);
+        tooth.position.set(Math.cos(ang) * pitchR * 0.96, Math.sin(ang) * pitchR * 0.96, 0); tooth.rotation.z = ang; g.add(tooth);
+      }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(pitchR * 0.28, pitchR * 0.28, thickness * 1.25, 14), matDarkSteel); hub.rotation.x = Math.PI / 2; g.add(hub);
+      return g;
+    }
+
+    const driveUnitGroup = new THREE.Group(); driveUnitGroup.position.set(S_DRIVE, RAIL_N, RAIL_Z - 0.08); rampGroup.add(driveUnitGroup);
+    const motorGroup = new THREE.Group(); motorGroup.position.set(0.25, 0.0, -0.22); driveUnitGroup.add(motorGroup);
+    const motorBody = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.30, 20), matMotorBlue); motorBody.rotation.x = Math.PI / 2; motorBody.castShadow = true; motorGroup.add(motorBody);
+    for (let i = 0; i < 6; i++) { const fin = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 0.014, 20), matMotorBlue); fin.rotation.x = Math.PI / 2; fin.position.z = -0.10 + i * 0.04; motorGroup.add(fin); }
+    const motorShaftGroup = new THREE.Group(); motorShaftGroup.position.set(0.25, 0.0, -0.38); driveUnitGroup.add(motorShaftGroup);
+    const motorShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 12), matBrushedSteel); motorShaft.rotation.x = Math.PI / 2; motorShaft.position.z = 0.28; motorShaftGroup.add(motorShaft);
+    const pinionGear = createToothedWheel(0.072, 0.055, 10, matGearPinion); pinionGear.position.z = 0.38; motorShaftGroup.add(pinionGear);
+    const outputShaftGroup = new THREE.Group(); driveUnitGroup.add(outputShaftGroup);
+    const outputShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.42, 14), matBrushedSteel); outputShaft.rotation.x = Math.PI / 2; outputShaft.position.z = 0.12; outputShaftGroup.add(outputShaft);
+    const outputGear = createToothedWheel(0.178, 0.055, 26, matGearOutput); outputShaftGroup.add(outputGear);
+    const driveSprocket = createToothedWheel(R_SPROCKET, 0.04, 16, matBrushedSteel); driveSprocket.position.z = 0.14; outputShaftGroup.add(driveSprocket);
+    const brakeDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.018, 24), matDarkSteel); brakeDisc.rotation.x = Math.PI / 2; brakeDisc.position.z = 0.25; outputShaftGroup.add(brakeDisc);
+    const caliperLeft = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.022), matBrakeRed); caliperLeft.position.set(0, 0.11, 0.234); driveUnitGroup.add(caliperLeft);
+    const caliperRight = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.022), matBrakeRed); caliperRight.position.set(0, 0.11, 0.266); driveUnitGroup.add(caliperRight);
+    const idlerSprocket = createToothedWheel(R_SPROCKET, 0.04, 16, matBrushedSteel); idlerSprocket.position.set(S_IDLER, RAIL_N, RAIL_Z + 0.06); rampGroup.add(idlerSprocket);
+
+    const CHAIN_LINKS = 160, SPAN_LEN = S_DRIVE - S_IDLER, ARC_LEN = Math.PI * R_SPROCKET, CHAIN_PERIMETER = 2 * SPAN_LEN + 2 * ARC_LEN;
+    const chainMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.095, 0.036, 0.042), matDarkSteel, CHAIN_LINKS); chainMesh.castShadow = true; rampGroup.add(chainMesh);
+    const chainDummy = new THREE.Object3D();
+    function updateChainLinks(offset) {
+      for (let i = 0; i < CHAIN_LINKS; i++) {
+        let p = ((i / CHAIN_LINKS) * CHAIN_PERIMETER + offset) % CHAIN_PERIMETER; if (p < 0) p += CHAIN_PERIMETER;
+        let x = 0, y = 0, ang = 0;
+        if (p < SPAN_LEN) { x = S_IDLER + p; y = RAIL_N + R_SPROCKET; ang = 0; }
+        else if (p < SPAN_LEN + ARC_LEN) { const a = Math.PI / 2 - ((p - SPAN_LEN) / ARC_LEN) * Math.PI; x = S_DRIVE + Math.cos(a) * R_SPROCKET; y = RAIL_N + Math.sin(a) * R_SPROCKET; ang = a - Math.PI / 2; }
+        else if (p < 2 * SPAN_LEN + ARC_LEN) { x = S_DRIVE - (p - (SPAN_LEN + ARC_LEN)); y = RAIL_N - R_SPROCKET; ang = Math.PI; }
+        else { const a = -Math.PI / 2 - ((p - (2 * SPAN_LEN + ARC_LEN)) / ARC_LEN) * Math.PI; x = S_IDLER + Math.cos(a) * R_SPROCKET; y = RAIL_N + Math.sin(a) * R_SPROCKET; ang = a - Math.PI / 2; }
+        chainDummy.position.set(x, y, RAIL_Z + 0.06); chainDummy.rotation.set(0, 0, ang); chainDummy.updateMatrix(); chainMesh.setMatrixAt(i, chainDummy.matrix);
+      }
+      chainMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    const carriageGroup = new THREE.Group(); carriageGroup.position.set(1.2, RAIL_N, RAIL_Z + 0.06); rampGroup.add(carriageGroup);
+    const carriageBody = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.14), matDarkSteel); carriageBody.castShadow = true; carriageGroup.add(carriageBody);
+    const driveLug = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.09), matGearPinion); driveLug.position.set(0, R_SPROCKET, 0); carriageGroup.add(driveLug);
+
+    const armAssembly = new THREE.Group(); armAssembly.position.set(0.0, -0.10, 0.07); carriageGroup.add(armAssembly);
+    const bracketGroup = new THREE.Group(); armAssembly.add(bracketGroup);
+    const mountFlange = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.03), matDarkSteel); mountFlange.position.set(0, 0, 0.015); mountFlange.castShadow = true; bracketGroup.add(mountFlange);
+    [[-0.08, 0.07], [0.08, 0.07], [-0.08, -0.07], [0.08, -0.07]].forEach(([bx, by]) => { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.045, 6), matBrushedSteel); b.rotation.x = Math.PI / 2; b.position.set(bx, by, 0.025); bracketGroup.add(b); });
+    function createGussetMesh(w, h, thick) { const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(w, 0); s.lineTo(0, h); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: false }); g.translate(0, 0, -thick / 2); const m = new THREE.Mesh(g, matDarkSteel); m.castShadow = true; return m; }
+    const fgT = createGussetMesh(0.11, 0.08, 0.016); fgT.rotation.y = -Math.PI / 2; fgT.position.set(0, 0.03, 0.03); bracketGroup.add(fgT);
+    const fgB = createGussetMesh(0.11, 0.08, 0.016); fgB.rotation.y = -Math.PI / 2; fgB.rotation.x = Math.PI; fgB.position.set(0, -0.03, 0.03); bracketGroup.add(fgB);
+
+    const outerSteppedGroup = new THREE.Group(); armAssembly.add(outerSteppedGroup);
+    const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.062, 0.28), matBrushedSteel); seg1.position.set(0, 0, 0.16); seg1.castShadow = true; outerSteppedGroup.add(seg1);
+    const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.062, 0.062), matBrushedSteel); seg2.position.set(-0.16, 0, 0.28); seg2.castShadow = true; outerSteppedGroup.add(seg2);
+    const bg1 = createGussetMesh(0.09, 0.09, 0.018); bg1.rotation.x = Math.PI / 2; bg1.rotation.z = Math.PI; bg1.position.set(-0.03, 0, 0.25); outerSteppedGroup.add(bg1);
+    const seg3 = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.062, 0.66), matBrushedSteel); seg3.position.set(-0.32, 0, 0.59); seg3.castShadow = true; outerSteppedGroup.add(seg3);
+    const bg2 = createGussetMesh(0.09, 0.09, 0.018); bg2.rotation.x = Math.PI / 2; bg2.position.set(-0.29, 0, 0.31); outerSteppedGroup.add(bg2);
+    const outerSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.068, 0.068), matBrushedSteel); outerSleeve.position.set(-0.17, 0, 0.90); outerSleeve.castShadow = true; outerSteppedGroup.add(outerSleeve);
+    const bg3 = createGussetMesh(0.09, 0.09, 0.018); bg3.rotation.x = Math.PI / 2; bg3.rotation.z = -Math.PI / 2; bg3.position.set(-0.29, 0, 0.87); outerSteppedGroup.add(bg3);
+
+    const lockingPinsGroup = new THREE.Group(); outerSteppedGroup.add(lockingPinsGroup);
+    const pinObjects = [];
+    [-0.12, -0.05].forEach((px) => {
+      const pg = new THREE.Group(); pg.position.set(px, 0.05, 0.90);
+      pg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.09, 10), matGearPinion));
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.018, 12), matDarkSteel); c.position.y = 0.01; pg.add(c);
+      const k = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.022, 14), matBrakeRed); k.position.y = 0.05; pg.add(k);
+      lockingPinsGroup.add(pg); pinObjects.push(pg);
+    });
+
+    const innerTelescopicGroup = new THREE.Group(); innerTelescopicGroup.position.set(0.0, 0, 0.90); armAssembly.add(innerTelescopicGroup);
+    const innerTube = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.050, 0.050), matDarkSteel); innerTube.position.set(-0.08, 0, 0); innerTube.castShadow = true; innerTelescopicGroup.add(innerTube);
+    for (let i = 0; i < 6; i++) { const h = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.054, 10), matRubber); h.position.set(-0.20 + i * 0.045, 0, 0); innerTelescopicGroup.add(h); }
+
+    const hookAssemblyGroup = new THREE.Group(); hookAssemblyGroup.position.set(0.11, 0, 0); innerTelescopicGroup.add(hookAssemblyGroup);
+    const hookSteel = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.018, 12, 22, Math.PI * 1.3), matBrushedSteel); hookSteel.rotation.z = -Math.PI * 0.65; hookSteel.castShadow = true; hookAssemblyGroup.add(hookSteel);
+    const hookRubberPad = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.011, 10, 20, Math.PI * 1.25), matRubber); hookRubberPad.rotation.z = -Math.PI * 0.62; hookAssemblyGroup.add(hookRubberPad);
+    const safetyLatchPivot = new THREE.Group(); safetyLatchPivot.position.set(-0.02, 0.048, 0); hookAssemblyGroup.add(safetyLatchPivot);
+    const latchBar = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.028), matGearPinion); latchBar.position.set(0.042, 0, 0); safetyLatchPivot.add(latchBar);
+    const releaseHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.06, 10), matBrakeRed); releaseHandle.position.set(0.01, 0.03, 0); safetyLatchPivot.add(releaseHandle);
+    const lockLED = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 12), matLockLED); lockLED.position.set(-0.045, 0.045, 0.022); hookAssemblyGroup.add(lockLED);
+
+    const wheelchairGroup = new THREE.Group(); scene.add(wheelchairGroup);
+    function createSpokedWheel(radius, tireThick, spokes, withPushRim = false) {
+      const wg = new THREE.Group();
+      const tire = new THREE.Mesh(new THREE.TorusGeometry(radius, tireThick, 14, 32), matRubber); tire.castShadow = true; wg.add(tire);
+      wg.add(new THREE.Mesh(new THREE.TorusGeometry(radius * 0.88, tireThick * 0.45, 10, 28), matBrushedSteel));
+      if (withPushRim) { const pr = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.80, tireThick * 0.32, 8, 28), matBrushedSteel); pr.position.z = 0.032; wg.add(pr); }
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.05, 12), matDarkSteel); hub.rotation.x = Math.PI / 2; wg.add(hub);
+      for (let i = 0; i < spokes; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, radius * 1.75, 6), matBrushedSteel); sp.rotation.z = (i / spokes) * Math.PI; wg.add(sp); }
+      return wg;
+    }
+    const rearWheelL = createSpokedWheel(R_WHEEL_A, 0.026, 10, true); rearWheelL.scale.z = -1; rearWheelL.position.set(-0.18, R_WHEEL_A, -0.35); wheelchairGroup.add(rearWheelL);
+    const rearWheelR = createSpokedWheel(R_WHEEL_A, 0.026, 10, true); rearWheelR.position.set(-0.18, R_WHEEL_A, 0.35); wheelchairGroup.add(rearWheelR);
+    const frontWheelL = createSpokedWheel(R_FRONT_WHEEL, 0.018, 4, false); frontWheelL.position.set(0.32, R_FRONT_WHEEL, -0.26); wheelchairGroup.add(frontWheelL);
+    const frontWheelR = createSpokedWheel(R_FRONT_WHEEL, 0.018, 4, false); frontWheelR.position.set(0.32, R_FRONT_WHEEL, 0.26); wheelchairGroup.add(frontWheelR);
+    const brace1 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.56, 8), matDarkSteel); brace1.rotation.x = Math.PI / 3; brace1.position.set(0.05, 0.30, 0); wheelchairGroup.add(brace1);
+    const brace2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.56, 8), matDarkSteel); brace2.rotation.x = -Math.PI / 3; brace2.position.set(0.05, 0.30, 0); wheelchairGroup.add(brace2);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.52), matFabric); seat.position.set(0.04, 0.48, 0); seat.castShadow = true; wheelchairGroup.add(seat);
+    const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.50), matFabric); backrest.position.set(-0.19, 0.74, 0); backrest.castShadow = true; wheelchairGroup.add(backrest);
+    [-0.27, 0.27].forEach((zOff) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.72, 10), matChairFrame); post.position.set(-0.18, 0.68, zOff); wheelchairGroup.add(post);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 10), matChairFrame); st.rotation.z = Math.PI / 2; st.position.set(0.06, 0.46, zOff); wheelchairGroup.add(st);
+      const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.38, 10), matChairFrame); fl.position.set(0.32, 0.28, zOff); wheelchairGroup.add(fl);
+    });
+    const rearCrossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.56, 14), matGearPinion); rearCrossbar.rotation.x = Math.PI / 2; rearCrossbar.position.set(-0.22, 0.46, 0); wheelchairGroup.add(rearCrossbar);
+    const userTorso = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.48, 0.36), matJacket); userTorso.position.set(-0.04, 0.75, 0); userTorso.castShadow = true; wheelchairGroup.add(userTorso);
+    const userHead = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 18), matSkin); userHead.position.set(-0.02, 1.12, 0); userHead.castShadow = true; wheelchairGroup.add(userHead);
+    [-0.10, 0.10].forEach((zLeg) => {
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.40, 12), matPants); thigh.rotation.z = Math.PI / 2; thigh.position.set(0.14, 0.54, zLeg); wheelchairGroup.add(thigh);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.38, 12), matPants); shin.position.set(0.32, 0.34, zLeg); wheelchairGroup.add(shin);
+    });
+    const userLeftArm = new THREE.Group(); userLeftArm.position.set(-0.04, 0.92, -0.22); wheelchairGroup.add(userLeftArm);
+    const leftArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.38, 10), matJacket); leftArmMesh.rotation.z = 0.55; leftArmMesh.position.set(0.10, -0.15, 0); userLeftArm.add(leftArmMesh);
+    const rightArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.036, 0.38, 10), matJacket); rightArmMesh.rotation.z = 0.55; rightArmMesh.position.set(0.06, 0.77, 0.22); wheelchairGroup.add(rightArmMesh);
+
+    const arrowsGroup = new THREE.Group(); rampGroup.add(arrowsGroup);
+    const forceArrows = [];
+    for (let i = 0; i < 12; i++) {
+      const baseX = S_IDLER + 0.6 + i * 0.9;
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.15, 10), matArrowGlow); cone.rotation.z = -Math.PI / 2; cone.position.set(baseX, RAIL_N + R_SPROCKET + 0.09, RAIL_Z + 0.06);
+      arrowsGroup.add(cone); forceArrows.push({ mesh: cone, baseX });
+    }
+    const carriageForceArrow = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.18, 12), matArrowGlow); carriageForceArrow.rotation.z = -Math.PI / 2; carriageForceArrow.position.set(0.24, 0, 0); hookAssemblyGroup.add(carriageForceArrow);
+
+    const dimLinesGroup = new THREE.Group(); wheelchairGroup.add(dimLinesGroup);
+    const matDimLine = new THREE.LineBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.9 });
+    function makeDimLine(p1, p2) { const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p1, p2]), matDimLine); dimLinesGroup.add(line); return line; }
+    const lineRadius = makeDimLine(new THREE.Vector3(-0.18, R_WHEEL_A, -0.39), new THREE.Vector3(-0.18, 0, -0.39));
+    const lineDiam = makeDimLine(new THREE.Vector3(-0.18 - R_WHEEL_A, R_WHEEL_A, -0.41), new THREE.Vector3(-0.18 + R_WHEEL_A, R_WHEEL_A, -0.41));
+    makeDimLine(new THREE.Vector3(-0.18, 0.06, -0.35), new THREE.Vector3(-0.18, 0.06, 0.35));
+    makeDimLine(new THREE.Vector3(-0.22, 0, 0.18), new THREE.Vector3(-0.22, 0.46, 0.18));
+    makeDimLine(new THREE.Vector3(-0.18, 0.46, -0.20), new THREE.Vector3(-0.22, 0.46, -0.20));
+
+    const labelsLayer = document.getElementById('labels-layer'), dimsLayer = document.getElementById('dims-layer');
+    const labelDefs = [
+      { title: 'Electric Motor', sub: 'High-Speed Rotational Input', obj: motorGroup, offset: new THREE.Vector3(0.05, 0.28, 0) },
+      { title: 'Reduction Gearbox', sub: 'Speed Reduction & Torque Multiplication', obj: outputGear, offset: new THREE.Vector3(0, 0.34, 0) },
+      { title: 'Drive Sprocket', sub: 'Engages Conceptual Drive Chain', obj: driveSprocket, offset: new THREE.Vector3(-0.1, 0.26, 0.1) },
+      { title: 'Holding Brake', sub: 'Independent Fail-Safe Clamp', obj: caliperLeft, offset: new THREE.Vector3(0, 0.18, 0) },
+      { title: 'Bolted Carriage & Lug', sub: 'Clamped to Upper Chain Strand', obj: mountFlange, offset: new THREE.Vector3(0, 0.32, 0) },
+      { title: 'Stepped U-Jog Tube', sub: 'Clears Rear Wheel & Push-Rim', obj: seg3, offset: new THREE.Vector3(0, 0.24, 0) },
+      { title: 'Dual Locking Pins', sub: 'Spring-Loaded Telescopic Lock', obj: lockingPinsGroup, offset: new THREE.Vector3(-0.08, 0.22, 0.9) },
+      { title: 'Padded C-Hook & Latch', sub: 'Engages Rear Structural Crossbar', obj: hookAssemblyGroup, offset: new THREE.Vector3(0, 0.22, 0) }
+    ];
+    labelDefs.forEach((def) => {
+      const el = document.createElement('div'); el.className = 'callout-label';
+      el.innerHTML = `<div class="callout-box">${def.title}<span class="callout-sub">${def.sub}</span></div><div class="callout-stem"></div><div class="callout-dot"></div>`;
+      labelsLayer.appendChild(el); def.el = el;
+    });
+    const dimDefs = [
+      { text: 'R = R_A (Small)', localPos: new THREE.Vector3(-0.18, 0.14, -0.42), parent: wheelchairGroup },
+      { text: 'D = 2·R_A', localPos: new THREE.Vector3(-0.34, 0.34, -0.44), parent: wheelchairGroup },
+      { text: 'W (Wheel Width)', localPos: new THREE.Vector3(-0.18, 0.08, 0.0), parent: wheelchairGroup },
+      { text: 'H_a (Attach Height)', localPos: new THREE.Vector3(-0.22, 0.24, 0.22), parent: wheelchairGroup },
+      { text: 'd_a (Axle Offset)', localPos: new THREE.Vector3(-0.20, 0.52, -0.20), parent: wheelchairGroup },
+      { text: 'Clearance c ≥ SAFE', localPos: new THREE.Vector3(-0.32, 0.0, 0.56), parent: outerSteppedGroup },
+      { text: 'Arm L = L_min', localPos: new THREE.Vector3(-0.08, -0.10, 0.0), parent: innerTelescopicGroup }
+    ];
+    dimDefs.forEach((d) => { const el = document.createElement('div'); el.className = 'dim-label'; el.textContent = d.text; dimsLayer.appendChild(el); d.el = el; });
+
+    const appState = { t: 0, playing: true, speed: 1.0, autoCamera: true, internalLoop: false, manualCutaway: false, manualExplode: false, manualExplodeArm: false, showDims: true, showArrows: true, showLabels: true, manualSplit: false, manualConfigOverride: false, configBlend: 0, armExtension: 0, chainOffset: 0 };
+    const SCENES = [
+      { idx: 0, start: 0, end: 11, name: 'Scene 1: Ramp & System Overview' },
+      { idx: 1, start: 11, end: 23, name: 'Scene 2: Close-Up Docking & Safety Latch Locking' },
+      { idx: 2, start: 23, end: 41, name: 'Scene 3: Telescopic Adjustability (Config A → B) & Exploded Arm' },
+      { idx: 3, start: 41, end: 52, name: 'Scene 4: Activation & Controlled Uphill Climb' },
+      { idx: 4, start: 52, end: 69, name: 'Scene 5: Cutaway Transition & Internal Drivetrain' },
+      { idx: 5, start: 69, end: 80, name: 'Scene 6: Complete System — Synchronized Split-Screen' },
+      { idx: 6, start: 80, end: 92, name: 'Scene 7: Upper Landing Arrival & Safe Release' }
+    ];
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+    function smoothstep(x) { const c = clamp01(x); return c * c * (3 - 2 * c); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function rampToWorld(s, n, z) { return rampGroup.localToWorld(new THREE.Vector3(s, n, z)); }
+
+    const scrubber = document.getElementById('timeline-scrubber'), timeCurrentEl = document.getElementById('time-current');
+    const sceneBadge = document.getElementById('scene-badge'), kinematicsBadge = document.getElementById('kinematics-badge');
+    const splitOverlay = document.getElementById('split-overlay'), titleOverlay = document.getElementById('title-overlay'), camModePill = document.getElementById('cam-mode-pill');
+    const btnPlay = document.getElementById('btn-play'), iconPlay = document.getElementById('icon-play'), iconPause = document.getElementById('icon-pause');
+    const btnRestart = document.getElementById('btn-restart'), btnToggleHud = document.getElementById('btn-toggle-hud'), hudPanel = document.getElementById('hud-panel');
+    const btnInternalLoop = document.getElementById('btn-internal-loop'), loopInd = document.getElementById('loop-ind');
+    const chkAutocam = document.getElementById('chk-autocam'), chkDims = document.getElementById('chk-dims'), chkExplodeArm = document.getElementById('chk-explode-arm');
+    const chkCutaway = document.getElementById('chk-cutaway'), chkExplode = document.getElementById('chk-explode'), chkArrows = document.getElementById('chk-arrows'), chkLabels = document.getElementById('chk-labels'), chkSplit = document.getElementById('chk-split');
+    const btnCfgA = document.getElementById('btn-cfg-a'), btnCfgB = document.getElementById('btn-cfg-b'), sliderExt = document.getElementById('slider-extension'), lblExtVal = document.getElementById('lbl-ext-val'), lblClearanceVal = document.getElementById('lbl-clearance-val');
+
+    btnToggleHud.addEventListener('click', () => hudPanel.classList.toggle('hidden'));
+    btnPlay.addEventListener('click', () => { appState.playing = !appState.playing; iconPlay.classList.toggle('hidden', appState.playing); iconPause.classList.toggle('hidden', !appState.playing); });
+    btnRestart.addEventListener('click', () => { appState.t = 0; appState.internalLoop = false; loopInd.className = 'w-2 h-2 rounded-full bg-slate-500'; appState.playing = true; iconPlay.classList.add('hidden'); iconPause.classList.remove('hidden'); });
+    scrubber.addEventListener('input', (e) => { appState.t = parseFloat(e.target.value); });
+    document.querySelectorAll('.speed-btn').forEach((btn) => { btn.addEventListener('click', () => { appState.speed = parseFloat(btn.dataset.speed); document.querySelectorAll('.speed-btn').forEach((b) => { b.className = 'speed-btn px-2 py-1 rounded-md text-slate-400 hover:text-white transition'; }); btn.className = 'speed-btn px-2 py-1 rounded-md bg-sky-500/25 text-sky-300 font-semibold transition'; }); });
+    document.querySelectorAll('.scene-pill').forEach((pill) => { pill.addEventListener('click', () => { appState.internalLoop = false; loopInd.className = 'w-2 h-2 rounded-full bg-slate-500'; appState.t = parseFloat(pill.dataset.time); }); });
+    btnInternalLoop.addEventListener('click', () => { appState.internalLoop = !appState.internalLoop; loopInd.className = appState.internalLoop ? 'w-2 h-2 rounded-full bg-amber-400 animate-pulse' : 'w-2 h-2 rounded-full bg-slate-500'; if (appState.internalLoop) appState.t = 54.0; });
+    function updateConfigButtons(isB) {
+      btnCfgA.className = !isB ? 'py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-sky-500/25 text-sky-200 border border-sky-400/50 transition' : 'py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
+      btnCfgB.className = isB ? 'py-1.5 px-2 rounded-lg text-[11px] font-semibold bg-emerald-500/25 text-emerald-200 border border-emerald-400/50 transition' : 'py-1.5 px-2 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700 transition';
+    }
+    btnCfgA.addEventListener('click', () => { appState.manualConfigOverride = true; appState.configBlend = 0; appState.armExtension = 0; sliderExt.value = '0'; updateConfigButtons(false); });
+    btnCfgB.addEventListener('click', () => { appState.manualConfigOverride = true; appState.configBlend = 1; appState.armExtension = 1; sliderExt.value = '1'; updateConfigButtons(true); });
+    sliderExt.addEventListener('input', (e) => { appState.manualConfigOverride = true; appState.armExtension = parseFloat(e.target.value); });
+    chkAutocam.addEventListener('change', (e) => { appState.autoCamera = e.target.checked; camModePill.textContent = appState.autoCamera ? 'AUTO CAM' : 'FREE ORBIT'; });
+    chkDims.addEventListener('change', (e) => { appState.showDims = e.target.checked; });
+    chkExplodeArm.addEventListener('change', (e) => { appState.manualExplodeArm = e.target.checked; });
+    chkCutaway.addEventListener('change', (e) => { appState.manualCutaway = e.target.checked; });
+    chkExplode.addEventListener('change', (e) => { appState.manualExplode = e.target.checked; });
+    chkArrows.addEventListener('change', (e) => { appState.showArrows = e.target.checked; });
+    chkLabels.addEventListener('change', (e) => { appState.showLabels = e.target.checked; });
+    chkSplit.addEventListener('change', (e) => { appState.manualSplit = e.target.checked; });
+    controls.addEventListener('start', () => { if (appState.autoCamera) { appState.autoCamera = false; chkAutocam.checked = false; camModePill.textContent = 'FREE ORBIT'; } });
+    window.addEventListener('resize', () => { renderer.setSize(window.innerWidth, window.innerHeight); mainCamera.aspect = window.innerWidth / window.innerHeight; mainCamera.updateProjectionMatrix(); });
+
+    const camPosTarget = new THREE.Vector3(), camLookTarget = new THREE.Vector3(), tmpVec = new THREE.Vector3();
+    function formatTime(sec) { return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`; }
+    function placeWheelchairAlongPath(sPath) {
+      if (sPath <= 0) {
+        wheelchairGroup.position.set(sPath, 0, 0);
+        wheelchairGroup.rotation.z = 0;
+      } else if (sPath < RAMP_LEN) {
+        wheelchairGroup.position.copy(rampToWorld(sPath, 0, 0));
+        if (sPath < 0.35) wheelchairGroup.rotation.z = lerp(0, RAMP_ANGLE, smoothstep(sPath / 0.35));
+        else if (sPath > RAMP_LEN - 0.35) wheelchairGroup.rotation.z = lerp(RAMP_ANGLE, 0, smoothstep((sPath - (RAMP_LEN - 0.35)) / 0.35));
+        else wheelchairGroup.rotation.z = RAMP_ANGLE;
+      } else {
+        wheelchairGroup.position.set(RAMP_RUN + (sPath - RAMP_LEN), RAMP_RISE, 0);
+        wheelchairGroup.rotation.z = 0;
+      }
+    }
+
+    function updateSimulation(dt) {
+      if (appState.playing) {
+        appState.t += dt * appState.speed;
+        if (appState.internalLoop) { if (appState.t >= 69.0 || appState.t < 52.0) appState.t = 52.0; }
+        else if (appState.t >= TOTAL_DURATION) { appState.t = TOTAL_DURATION; appState.playing = false; iconPlay.classList.remove('hidden'); iconPause.classList.add('hidden'); }
+      }
+      const t = appState.t; scrubber.value = t; timeCurrentEl.textContent = formatTime(t);
+      const activeScene = SCENES.find((s) => t >= s.start && t <= s.end) || SCENES[6];
+      sceneBadge.textContent = activeScene.name;
+      document.querySelectorAll('.scene-pill').forEach((pill, i) => {
+        pill.className = i === activeScene.idx ? 'scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-sky-500/25 text-sky-300 border border-sky-400/50 transition' : 'scene-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-800/80 text-slate-300 border border-slate-700/80 hover:bg-slate-700 transition';
+      });
+
+      let pinLift = 0;
+      if (!appState.manualConfigOverride) {
+        if (t < 24.5) { appState.configBlend = 0; appState.armExtension = 0; }
+        else if (t < 31.5) {
+          const u = smoothstep((t - 25.5) / 4.5); appState.configBlend = u; appState.armExtension = u;
+          pinLift = t < 25.5 ? smoothstep((t - 24.5) / 1.0) : (t < 30.0 ? 1.0 : 1.0 - smoothstep((t - 30.0) / 1.0));
+        } else { appState.configBlend = 1.0; appState.armExtension = 1.0; }
+        sliderExt.value = appState.armExtension.toFixed(2); updateConfigButtons(appState.configBlend > 0.5);
+      }
+
+      const currentWheelR = lerp(R_WHEEL_A, R_WHEEL_B, appState.configBlend), wheelScale = currentWheelR / R_WHEEL_A;
+      rearWheelL.scale.set(wheelScale, wheelScale, -1); rearWheelR.scale.set(wheelScale, wheelScale, 1);
+      rearWheelL.position.y = currentWheelR; rearWheelR.position.y = currentWheelR;
+
+      const extMeters = appState.armExtension * MAX_EXT_DL;
+      innerTelescopicGroup.position.x = extMeters;
+      pinObjects.forEach((p) => { p.position.y = 0.05 + pinLift * 0.055; });
+
+      const clearanceRatio = appState.armExtension - appState.configBlend * 0.75;
+      lblExtVal.textContent = appState.armExtension < 0.05 ? 'L_min (0%)' : `L_min + ${(appState.armExtension * 100).toFixed(0)}% ΔL`;
+      lblClearanceVal.textContent = clearanceRatio < -0.15 ? 'TIGHT (Extend Arm!)' : 'SAFE (Clears Wheel)';
+      lblClearanceVal.className = clearanceRatio < -0.15 ? 'text-rose-400 font-semibold' : 'text-emerald-300';
+
+      lineRadius.geometry.setFromPoints([new THREE.Vector3(-0.18, currentWheelR, -0.39), new THREE.Vector3(-0.18, 0, -0.39)]);
+      lineDiam.geometry.setFromPoints([new THREE.Vector3(-0.18 - currentWheelR, currentWheelR, -0.41), new THREE.Vector3(-0.18 + currentWheelR, currentWheelR, -0.41)]);
+      dimDefs[0].el.textContent = appState.configBlend > 0.5 ? 'R = R_B (Large Wheel)' : 'R = R_A (Small Wheel)';
+      dimDefs[1].el.textContent = appState.configBlend > 0.5 ? 'D = 2·R_B' : 'D = 2·R_A';
+      dimDefs[5].el.textContent = clearanceRatio < -0.15 ? 'Clearance c: TIGHT' : 'Clearance c: SAFE';
+      dimDefs[6].el.textContent = appState.armExtension > 0.5 ? 'Arm = L_min + ΔL' : 'Arm = L_min';
+
+      let autoExplodeArm = 0;
+      if (t >= 32.0 && t <= 40.5) autoExplodeArm = t < 33.8 ? smoothstep((t - 32.0) / 1.8) : (t < 38.5 ? 1.0 : 1.0 - smoothstep((t - 38.5) / 2.0));
+      const exArm = appState.manualExplodeArm ? 1.0 : autoExplodeArm;
+      outerSteppedGroup.position.z = lerp(0, 0.14, exArm); lockingPinsGroup.position.y = lerp(0, 0.14, exArm);
+      innerTelescopicGroup.position.z = lerp(0.90, 1.08, exArm); hookAssemblyGroup.position.x = lerp(0.11, 0.25, exArm); hookRubberPad.position.y = lerp(0, -0.07, exArm);
+
+      let carriageS = 0.85, hookLocked = false, brakeClamped = true, armFoldAngle = 0;
+      const chairOffsetS = 0.11 + extMeters + 0.22;
+      const sDock = 0.85 + chairOffsetS;
+      if (t < 12.0) {
+        // Arm stowed vertically upright against the left rail so the wheelchair never passes through metal
+        carriageS = 0.60;
+        armFoldAngle = -Math.PI * 0.48;
+        const sChair = lerp(-4.2, sDock, smoothstep(t / 12.0));
+        placeWheelchairAlongPath(sChair);
+        safetyLatchPivot.rotation.z = 1.05;
+        const dist = sChair + 4.2;
+        rearWheelL.rotation.z = rearWheelR.rotation.z = -dist / currentWheelR;
+        frontWheelL.rotation.z = frontWheelR.rotation.z = -dist / R_FRONT_WHEEL;
+      } else if (t < 14.5) {
+        // Wheelchair parked at docking zone; arm pivots smoothly down 0.25m behind the rear crossbar
+        carriageS = 0.60;
+        armFoldAngle = lerp(-Math.PI * 0.48, 0.0, smoothstep((t - 12.0) / 2.5));
+        placeWheelchairAlongPath(sDock);
+        safetyLatchPivot.rotation.z = 1.05;
+      } else if (t < 16.5) {
+        // Carriage glides forward 0.25m so the padded C-hook cradles the rear structural crossbar cleanly
+        const engageU = smoothstep((t - 14.5) / 2.0);
+        carriageS = lerp(0.60, 0.85, engageU);
+        armFoldAngle = 0.0;
+        appState.chainOffset = carriageS - 0.60;
+        placeWheelchairAlongPath(sDock);
+        safetyLatchPivot.rotation.z = 1.05;
+        brakeClamped = false;
+      } else if (t < 43.0) {
+        carriageS = 0.85;
+        armFoldAngle = 0.0;
+        appState.chainOffset = 0.25;
+        placeWheelchairAlongPath(carriageS + chairOffsetS);
+        safetyLatchPivot.rotation.z = lerp(1.05, 0.0, smoothstep((t - 16.5) / 2.0));
+        hookLocked = t >= 18.2;
+        userLeftArm.rotation.x = (t > 41.0 ? Math.sin(clamp01((t - 41.0) / 2.0) * Math.PI) : 0) * 0.6;
+        brakeClamped = t < 42.6;
+      } else if (t < 82.0) {
+        carriageS = lerp(0.85, RAMP_LEN - 0.85, smoothstep((t - 43.0) / 39.0));
+        armFoldAngle = 0.0;
+        placeWheelchairAlongPath(carriageS + chairOffsetS);
+        hookLocked = true; safetyLatchPivot.rotation.z = 0; userLeftArm.rotation.x = 0; brakeClamped = false; appState.chainOffset = carriageS - 0.60;
+        rearWheelL.rotation.z = rearWheelR.rotation.z = -(sDock + 4.2 + (carriageS - 0.85)) / currentWheelR;
+        frontWheelL.rotation.z = frontWheelR.rotation.z = -(sDock + 4.2 + (carriageS - 0.85)) / R_FRONT_WHEEL;
+      } else {
+        carriageS = RAMP_LEN - 0.85; appState.chainOffset = carriageS - 0.60; brakeClamped = true;
+        safetyLatchPivot.rotation.z = lerp(0.0, 1.05, smoothstep((t - 82.0) / 1.6));
+        hookLocked = t < 83.2;
+        armFoldAngle = lerp(0.0, -Math.PI * 0.48, smoothstep((t - 83.6) / 1.8));
+        const sTopStart = carriageS + chairOffsetS;
+        const sExit = lerp(sTopStart, RAMP_LEN + 3.8, smoothstep((t - 84.0) / 7.0));
+        placeWheelchairAlongPath(sExit);
+        const dist = sDock + 4.2 + (carriageS - 0.85) + (sExit - sTopStart);
+        rearWheelL.rotation.z = rearWheelR.rotation.z = -dist / currentWheelR;
+        frontWheelL.rotation.z = frontWheelR.rotation.z = -dist / R_FRONT_WHEEL;
+      }
+      carriageGroup.position.x = carriageS;
+      armAssembly.rotation.x = armFoldAngle;
+      matLockLED.color.set(hookLocked ? '#22c55e' : '#f59e0b'); matLockLED.emissive.set(hookLocked ? '#22c55e' : '#f59e0b');
+      const caliperGap = brakeClamped ? 0.016 : 0.036; caliperLeft.position.z = 0.25 - caliperGap; caliperRight.position.z = 0.25 + caliperGap;
+      kinematicsBadge.textContent = brakeClamped ? 'Brake: Clamped (Holding)' : 'Drivetrain: Active (Motor → Gear → Chain → Stepped Arm)';
+
+      const sprocketAngle = -appState.chainOffset / R_SPROCKET;
+      outputShaftGroup.rotation.z = sprocketAngle; idlerSprocket.rotation.z = sprocketAngle; motorShaftGroup.rotation.z = -sprocketAngle * GEAR_RATIO; updateChainLinks(appState.chainOffset);
+
+      let autoCutaway = (t >= 52.5 && t <= 80.0) ? smoothstep((t - 52.5) / 3.0) * (1 - smoothstep((t - 78.5) / 1.5)) : 0;
+      const cutawayVal = appState.manualCutaway ? 1.0 : autoCutaway; matHousingShell.opacity = lerp(1.0, 0.16, cutawayVal); matHousingShell.depthWrite = cutawayVal < 0.3;
+
+      let autoExplode = 0;
+      if (t >= 58.0 && t <= 63.0) autoExplode = t < 59.5 ? smoothstep((t - 58.0) / 1.5) : (t < 61.5 ? 1.0 : 1.0 - smoothstep((t - 61.5) / 1.5));
+      const explodeVal = appState.manualExplode ? 1.0 : autoExplode;
+      pinionGear.position.z = lerp(0.38, 0.56, explodeVal); outputGear.position.z = lerp(0.0, 0.16, explodeVal); driveSprocket.position.z = lerp(0.14, 0.36, explodeVal);
+
+      const arrowsActive = appState.showArrows && !brakeClamped; arrowsGroup.visible = arrowsActive; carriageForceArrow.visible = arrowsActive;
+      if (arrowsActive) { const pulse = (t * 2.2) % 1.0; forceArrows.forEach((fa) => { fa.mesh.position.x = fa.baseX + pulse * 0.55; }); carriageForceArrow.position.x = 0.22 + pulse * 0.12; }
+
+      const isSplit = appState.manualSplit || (t >= 69.0 && t < 80.0); splitOverlay.classList.toggle('hidden', !isSplit);
+      titleOverlay.style.opacity = t >= 87.0 ? String(smoothstep((t - 87.0) / 2.5)) : '0';
+
+      if (appState.autoCamera) {
+        const driveWorld = rampToWorld(S_DRIVE, RAIL_N, RAIL_Z), carriageWorld = rampToWorld(carriageS, RAIL_N, RAIL_Z), chairWorld = wheelchairGroup.position.clone().add(new THREE.Vector3(0, 0.7, 0));
+        if (t < 11.0) { const u = smoothstep(t / 11.0); camPosTarget.set(lerp(-5.5, 2.2, u), lerp(4.8, 3.3, u), lerp(9.5, 8.0, u)); camLookTarget.set(lerp(3.5, 4.2, u), 1.3, 0); }
+        else if (t < 23.0) { camPosTarget.copy(carriageWorld).add(new THREE.Vector3(-1.1, 0.55, 1.55)); camLookTarget.copy(carriageWorld).add(new THREE.Vector3(0.05, -0.08, 0.85)); }
+        else if (t < 41.0) { const oa = lerp(-0.4, 0.55, smoothstep((t - 23.0) / 18.0)); camPosTarget.copy(carriageWorld).add(new THREE.Vector3(-1.35 * Math.cos(oa), 0.78, 1.65 + 0.45 * Math.sin(oa))); camLookTarget.copy(carriageWorld).add(new THREE.Vector3(-0.08, -0.08, 0.65)); }
+        else if (t < 52.0) { camPosTarget.copy(chairWorld).add(new THREE.Vector3(-2.3, 1.25, 3.4)); camLookTarget.copy(chairWorld).add(new THREE.Vector3(0.2, -0.1, -0.35)); }
+        else if (t < 58.0) { const u = smoothstep((t - 52.0) / 6.0); camPosTarget.lerpVectors(chairWorld.clone().add(new THREE.Vector3(-2.3, 1.25, 3.4)), driveWorld.clone().add(new THREE.Vector3(0.45, 0.45, 1.65)), u); camLookTarget.lerpVectors(chairWorld, driveWorld.clone().add(new THREE.Vector3(0.15, 0.02, -0.1)), u); }
+        else if (t < 63.5) { camPosTarget.copy(driveWorld).add(new THREE.Vector3(0.25, 0.35, 1.45)); camLookTarget.copy(driveWorld).add(new THREE.Vector3(0.10, 0.0, 0.05)); }
+        else if (t < 69.0) { camPosTarget.copy(carriageWorld).add(new THREE.Vector3(-1.2, 0.72, 2.1)); camLookTarget.copy(carriageWorld).add(new THREE.Vector3(0.1, -0.05, 0.55)); }
+        else if (t < 80.0) { camPosTarget.copy(chairWorld).add(new THREE.Vector3(-2.5, 1.35, 3.9)); camLookTarget.copy(chairWorld).add(new THREE.Vector3(0.3, -0.1, -0.4)); }
+        else if (t < 86.0) { camPosTarget.set(14.5, 3.5, 4.6); camLookTarget.copy(chairWorld); }
+        else { camPosTarget.set(5.5, 5.2, 13.5); camLookTarget.set(8.5, 2.0, 0); }
+        mainCamera.position.lerp(camPosTarget, Math.min(1, dt * 4.5)); controls.target.lerp(camLookTarget, Math.min(1, dt * 5.0));
+      }
+      const driveWorldNow = rampToWorld(S_DRIVE, RAIL_N, RAIL_Z);
+      splitCamera.position.copy(driveWorldNow).add(new THREE.Vector3(0.45, 0.42, 1.55)); splitCamera.lookAt(driveWorldNow.clone().add(new THREE.Vector3(0.15, 0.02, -0.1)));
+      controls.update();
+
+      const w = window.innerWidth, h = window.innerHeight;
+      const showLabelsNow = appState.showLabels && !isSplit && t < 86.5; labelsLayer.style.display = showLabelsNow ? 'block' : 'none';
+      if (showLabelsNow) { labelDefs.forEach((def) => { def.obj.getWorldPosition(tmpVec); tmpVec.add(def.offset); const dist = mainCamera.position.distanceTo(tmpVec); tmpVec.project(mainCamera); if (tmpVec.z < 1.0 && dist < 7.5) { def.el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`; def.el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`; def.el.style.opacity = '1'; } else { def.el.style.opacity = '0'; } }); }
+      const showDimsNow = appState.showDims && !isSplit && t < 86.5; dimLinesGroup.visible = showDimsNow; dimsLayer.style.display = showDimsNow ? 'block' : 'none';
+      if (showDimsNow) { dimDefs.forEach((d) => { tmpVec.copy(d.localPos); d.parent.localToWorld(tmpVec); const dist = mainCamera.position.distanceTo(tmpVec); tmpVec.project(mainCamera); if (tmpVec.z < 1.0 && dist < 6.5) { d.el.style.left = `${(tmpVec.x * 0.5 + 0.5) * w}px`; d.el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * h}px`; d.el.style.opacity = '1'; } else { d.el.style.opacity = '0'; } }); }
+      return isSplit;
+    }
+
+    let prevTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate); const dt = Math.min(0.05, (now - prevTime) / 1000); prevTime = now;
+      const isSplit = updateSimulation(dt), w = window.innerWidth, h = window.innerHeight;
+      if (isSplit) {
+        renderer.setScissorTest(true); const halfW = Math.floor(w / 2);
+        mainCamera.aspect = halfW / h; mainCamera.updateProjectionMatrix(); renderer.setViewport(0, 0, halfW, h); renderer.setScissor(0, 0, halfW, h); renderer.render(scene, mainCamera);
+        splitCamera.aspect = (w - halfW) / h; splitCamera.updateProjectionMatrix(); renderer.setViewport(halfW, 0, w - halfW, h); renderer.setScissor(halfW, 0, w - halfW, h); renderer.render(scene, splitCamera);
+        renderer.setScissorTest(false);
+      } else {
+        if (Math.abs(mainCamera.aspect - w / h) > 0.001) { mainCamera.aspect = w / h; mainCamera.updateProjectionMatrix(); }
+        renderer.setViewport(0, 0, w, h); renderer.render(scene, mainCamera);
+      }
+    }
+    function startSim() { updateChainLinks(0); prevTime = performance.now(); requestAnimationFrame(animate); }
+    if (document.readyState === 'complete') startSim(); else window.addEventListener('load', startSim, { once: true });
+  </script>
+</body>
+</html></textarea>
+
+  <!-- ===================================================================== -->
+  <!-- EMBEDDED SIMULATION 3: 2D PHYSICS & CALCULUS I SIMULATOR              -->
+  <!-- ===================================================================== -->
+  <textarea id="src-physics2d" style="display:none;"><!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wheelchair Ramp Assistance System — 2D Physics & Calculus Simulation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #020617; color: #e2e8f0; }
+    input[type="range"] { -webkit-appearance: none; appearance: none; background: #1e293b; height: 6px; border-radius: 9999px; outline: none; }
+    input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 9999px; background: #38bdf8; cursor: pointer; border: 2px solid #0f172a; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-200">
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-white tracking-tight">Wheelchair Ramp Assistance System</h1>
+        <p class="text-xs text-slate-400">2D Kinematic &amp; Dynamic Concept Simulator &bull; Calculus I &amp; Mechanics</p>
+      </div>
+      <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border bg-slate-800 border-slate-700 text-slate-300">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="statusText">Docked at Bottom</span>
+      </div>
+    </div>
+  </header>
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <div class="lg:col-span-8 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+        <div class="px-4 py-2.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/90">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Side-View Mechanical Blueprint</span>
+            <span id="adaBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">ADA Compliant (&le; 1:12)</span>
+          </div>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer"><input id="toggleFBD" type="checkbox" checked /><span>Show Free-Body Diagram</span></label>
+        </div>
+        <div id="simCanvasContainer" class="relative w-full h-[340px] sm:h-[380px] bg-slate-950"><canvas id="simCanvas"></canvas></div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+        <div class="px-4 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Real-Time Kinematics Plot — Calculus I</span>
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <span class="text-sky-400">Position s(t) [m]</span>
+            <span class="text-emerald-400">Velocity v(t) = ds/dt [m/s]</span>
+          </div>
+        </div>
+        <div id="graphCanvasContainer" class="w-full h-[150px] bg-slate-950"><canvas id="graphCanvas"></canvas></div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Position s(t)</div><div class="mt-1 font-mono text-lg font-semibold text-sky-400"><span id="valPos">0.00</span> <span class="text-xs text-slate-500">m</span></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Velocity v(t)</div><div class="mt-1 font-mono text-lg font-semibold text-emerald-400"><span id="valVel">0.00</span> <span class="text-xs text-slate-500">m/s</span></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Accel a(t)</div><div class="mt-1 font-mono text-lg font-semibold text-violet-400"><span id="valAcc">0.00</span> <span class="text-xs text-slate-500">m/s²</span></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Gravity mg·sin(θ)</div><div class="mt-1 font-mono text-lg font-semibold text-rose-400"><span id="valFg">0.0</span> <span class="text-xs text-slate-500">N</span></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Motor / Brake Force</div><div class="mt-1 font-mono text-lg font-semibold text-amber-400"><span id="valFsys">0.0</span> <span class="text-xs text-slate-500">N</span></div></div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3"><div class="text-[11px] text-slate-400 uppercase">Motor Power P=F·v</div><div class="mt-1 font-mono text-lg font-semibold text-cyan-400"><span id="valPower">0.0</span> <span class="text-xs text-slate-500">W</span></div></div>
+      </div>
+    </div>
+    <div class="lg:col-span-4 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2.5">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Operation Controls</h2>
+        <button id="btnUphill" class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-sky-600 hover:bg-sky-500 text-white transition">Drive Uphill (Electric Motor)</button>
+        <button id="btnDownhill" class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-amber-600 hover:bg-amber-500 text-white transition">Descend Downhill (Gravity + Regulator)</button>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btnHold" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">Dead-Man Lock</button>
+          <button id="btnReset" class="py-2.5 px-3 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition">Reset</button>
+        </div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-2.5">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Failure &amp; Safety Tests</h2>
+        <button id="btnCutPower" class="w-full py-2 px-3 rounded-xl font-medium text-xs bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 flex items-center justify-between">
+          <span>Cut Motor Power</span><span id="powerIndicator" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">PWR ON</span>
+        </button>
+        <button id="btnFade" class="w-full py-2 px-3 rounded-xl font-medium text-xs bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 flex items-center justify-between">
+          <span>Regulator Fade (Wet/Worn)</span><span id="fadeIndicator" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">NORMAL</span>
+        </button>
+        <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/60 border border-slate-800 cursor-pointer">
+          <div><div class="text-xs font-medium text-slate-200">Emergency Wedge Brake</div><div class="text-[11px] text-slate-400">Auto-locks if speed &gt; 1.5 m/s</div></div>
+          <input id="toggleEmergencyBrake" type="checkbox" checked class="w-4 h-4" />
+        </label>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-lg space-y-4">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Design Parameters</h2>
+        <div>
+          <div class="flex justify-between text-xs mb-1.5"><span class="text-slate-300">Ramp Angle (&theta;)</span><span class="font-mono text-sky-400"><span id="lblAngle">4.8</span>&deg; (<span id="lblRatio">1:12.0</span>)</span></div>
+          <input id="sliderAngle" type="range" min="3.0" max="15.0" step="0.1" value="4.8" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1.5"><span class="text-slate-300">Total Mass</span><span class="font-mono text-sky-400"><span id="lblMass">95</span> kg</span></div>
+          <input id="sliderMass" type="range" min="55" max="140" step="1" value="95" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1.5"><span class="text-slate-300">Governor Damping (c)</span><span class="font-mono text-amber-400"><span id="lblRegulator">180</span> N&middot;s/m</span></div>
+          <input id="sliderRegulator" type="range" min="40" max="500" step="10" value="180" class="w-full" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1.5"><span class="text-slate-300">Target Uphill Speed</span><span class="font-mono text-emerald-400"><span id="lblSpeed">0.60</span> m/s</span></div>
+          <input id="sliderSpeed" type="range" min="0.30" max="1.00" step="0.05" value="0.60" class="w-full" />
+        </div>
+      </div>
+    </div>
+  </main>
+  <script>
+    const G = 9.81, RAMP_LENGTH = 10.0, ROLLING_MU = 0.015, OVERSPEED_LIMIT = 1.5;
+    const state = { s: 0, v: 0, a: 0, wheelAngle: 0, Fg: 0, Fsys: 0, Fnet: 0, power: 0, angleDeg: 4.8, mass: 95, regulatorC: 180, targetSpeed: 0.60, mode: 'IDLE_BOTTOM', powerCut: false, regulatorFaded: false, emergencyBrakeEnabled: true, showFBD: true, overspeedWarning: false, history: [], timeAccum: 0 };
+    const simCanvas = document.getElementById('simCanvas'), simCtx = simCanvas.getContext('2d');
+    const graphCanvas = document.getElementById('graphCanvas'), graphCtx = graphCanvas.getContext('2d');
+    const statusBadge = document.getElementById('statusBadge'), statusDot = document.getElementById('statusDot'), statusText = document.getElementById('statusText'), adaBadge = document.getElementById('adaBadge');
+    const valPos = document.getElementById('valPos'), valVel = document.getElementById('valVel'), valAcc = document.getElementById('valAcc'), valFg = document.getElementById('valFg'), valFsys = document.getElementById('valFsys'), valPower = document.getElementById('valPower');
+    const sliderAngle = document.getElementById('sliderAngle'), sliderMass = document.getElementById('sliderMass'), sliderRegulator = document.getElementById('sliderRegulator'), sliderSpeed = document.getElementById('sliderSpeed');
+    const lblAngle = document.getElementById('lblAngle'), lblRatio = document.getElementById('lblRatio'), lblMass = document.getElementById('lblMass'), lblRegulator = document.getElementById('lblRegulator'), lblSpeed = document.getElementById('lblSpeed');
+    const powerIndicator = document.getElementById('powerIndicator'), fadeIndicator = document.getElementById('fadeIndicator');
+
+    sliderAngle.addEventListener('input', (e) => { state.angleDeg = parseFloat(e.target.value); updateParamLabels(); });
+    sliderMass.addEventListener('input', (e) => { state.mass = parseFloat(e.target.value); updateParamLabels(); });
+    sliderRegulator.addEventListener('input', (e) => { state.regulatorC = parseFloat(e.target.value); updateParamLabels(); });
+    sliderSpeed.addEventListener('input', (e) => { state.targetSpeed = parseFloat(e.target.value); updateParamLabels(); });
+    document.getElementById('toggleEmergencyBrake').addEventListener('change', (e) => { state.emergencyBrakeEnabled = e.target.checked; });
+    document.getElementById('toggleFBD').addEventListener('change', (e) => { state.showFBD = e.target.checked; });
+    document.getElementById('btnUphill').addEventListener('click', () => { if (state.powerCut) { state.powerCut = false; updateFailureIndicators(); } if (state.s >= RAMP_LENGTH - 0.01) state.s = 0; state.overspeedWarning = false; state.mode = 'UPHILL'; });
+    document.getElementById('btnDownhill').addEventListener('click', () => { if (state.s <= 0.01) state.s = RAMP_LENGTH; state.overspeedWarning = false; state.mode = 'DOWNHILL'; });
+    document.getElementById('btnHold').addEventListener('click', () => { if (state.s > 0.01 && state.s < RAMP_LENGTH - 0.01) state.mode = 'HOLDING'; else { state.v = 0; state.a = 0; state.mode = state.s <= 0.01 ? 'IDLE_BOTTOM' : 'IDLE_TOP'; } });
+    document.getElementById('btnReset').addEventListener('click', () => { state.s = 0; state.v = 0; state.a = 0; state.Fsys = 0; state.Fnet = 0; state.power = 0; state.mode = 'IDLE_BOTTOM'; state.powerCut = false; state.regulatorFaded = false; state.overspeedWarning = false; state.history = []; updateFailureIndicators(); });
+    document.getElementById('btnCutPower').addEventListener('click', () => { state.powerCut = !state.powerCut; if (state.powerCut && state.mode === 'UPHILL') state.mode = 'POWER_LOST'; updateFailureIndicators(); });
+    document.getElementById('btnFade').addEventListener('click', () => { state.regulatorFaded = !state.regulatorFaded; updateFailureIndicators(); });
+
+    function updateFailureIndicators() {
+      powerIndicator.textContent = state.powerCut ? 'PWR CUT' : 'PWR ON';
+      powerIndicator.className = state.powerCut ? 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-500/30 text-rose-200' : 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+      fadeIndicator.textContent = state.regulatorFaded ? 'WET / 20%' : 'NORMAL';
+      fadeIndicator.className = state.regulatorFaded ? 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-200' : 'font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+    }
+    function updateParamLabels() {
+      lblAngle.textContent = state.angleDeg.toFixed(1);
+      lblRatio.textContent = `1:${(1 / Math.tan((state.angleDeg * Math.PI) / 180)).toFixed(1)}`;
+      lblMass.textContent = state.mass.toFixed(0); lblRegulator.textContent = state.regulatorC.toFixed(0); lblSpeed.textContent = state.targetSpeed.toFixed(2);
+      if (state.angleDeg <= 4.85) { adaBadge.textContent = 'ADA Compliant (≤ 1:12)'; adaBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'; }
+      else if (state.angleDeg <= 7.2) { adaBadge.textContent = 'Moderate Retrofit (> 1:12)'; adaBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 border border-amber-500/30'; }
+      else { adaBadge.textContent = 'Steep Ramp (High Force / Risk)'; adaBadge.className = 'text-[11px] font-mono px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 border border-rose-500/30'; }
+    }
+    function resizeCanvases() {
+      const dpr = window.devicePixelRatio || 1;
+      const sc = document.getElementById('simCanvasContainer'); simCanvas.width = sc.clientWidth * dpr; simCanvas.height = sc.clientHeight * dpr; simCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const gc = document.getElementById('graphCanvasContainer'); graphCanvas.width = gc.clientWidth * dpr; graphCanvas.height = gc.clientHeight * dpr; graphCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvases);
+
+    function stepPhysics(dt) {
+      const theta = (state.angleDeg * Math.PI) / 180, Fg = state.mass * G * Math.sin(theta), Fr = ROLLING_MU * state.mass * G * Math.cos(theta);
+      state.Fg = Fg;
+      if (state.mode === 'IDLE_BOTTOM' || state.mode === 'IDLE_TOP') { state.v = 0; state.a = 0; state.Fsys = 0; state.Fnet = 0; state.power = 0; }
+      else if (state.mode === 'UPHILL') {
+        const distToTop = RAMP_LENGTH - state.s, desiredV = distToTop < 0.6 ? Math.max(0.08, state.targetSpeed * (distToTop / 0.6)) : state.targetSpeed;
+        state.a = Math.max(-1.2, Math.min(0.8, 3.0 * (desiredV - state.v))); state.Fnet = state.mass * state.a; state.Fsys = state.Fnet + Fg + Fr;
+        state.v = Math.max(0, state.v + state.a * dt); state.s += state.v * dt; state.power = Math.max(0, state.Fsys * state.v);
+        if (state.s >= RAMP_LENGTH) { state.s = RAMP_LENGTH; state.v = 0; state.a = 0; state.Fsys = 0; state.Fnet = 0; state.power = 0; state.mode = 'IDLE_TOP'; }
+      } else if (state.mode === 'DOWNHILL') {
+        const ff = state.regulatorFaded ? 0.20 : 1.0, Freg = state.regulatorC * ff * Math.abs(state.v) + 8.0 * ff;
+        let Fnet = -Fg + Freg + Fr; if (state.v >= 0 && Fnet > 0) { Fnet = 0; state.v = 0; }
+        state.Fnet = Fnet; state.a = Fnet / state.mass; state.Fsys = Math.min(Fg, Freg);
+        state.v = Math.min(0, state.v + state.a * dt); state.s += state.v * dt; state.power = 0;
+        if (Math.abs(state.v) > OVERSPEED_LIMIT) { state.overspeedWarning = true; if (state.emergencyBrakeEnabled) state.mode = 'EMERGENCY_LOCKED'; } else state.overspeedWarning = false;
+        if (state.s <= 0) { state.s = 0; state.v = 0; state.a = 0; state.Fsys = 0; state.Fnet = 0; state.overspeedWarning = false; state.mode = 'IDLE_BOTTOM'; }
+      } else {
+        const brakeDecel = state.mode === 'EMERGENCY_LOCKED' ? 6.0 : 3.5;
+        if (Math.abs(state.v) > 0.02) { const sign = Math.sign(state.v); state.a = -sign * brakeDecel; state.v += state.a * dt; if (Math.sign(state.v) !== sign) { state.v = 0; state.a = 0; } state.s = Math.max(0, Math.min(RAMP_LENGTH, state.s + state.v * dt)); state.Fnet = state.mass * state.a; state.Fsys = state.Fnet + Fg; }
+        else { state.v = 0; state.a = 0; state.Fnet = 0; state.Fsys = Fg; }
+        state.power = 0;
+      }
+      state.wheelAngle += (state.v * dt) / 0.30;
+      state.timeAccum += dt;
+      if (state.timeAccum >= 0.033) { state.timeAccum = 0; state.history.push({ s: state.s, v: state.v }); if (state.history.length > 260) state.history.shift(); }
+    }
+
+    function updateUI() {
+      valPos.textContent = state.s.toFixed(2); valVel.textContent = state.v.toFixed(2); valAcc.textContent = state.a.toFixed(2);
+      valFg.textContent = state.Fg.toFixed(1); valFsys.textContent = state.Fsys.toFixed(1); valPower.textContent = state.power.toFixed(1);
+      const labels = { IDLE_BOTTOM: 'Docked at Bottom', IDLE_TOP: 'Docked at Top Landing', UPHILL: 'Motorized Uphill', DOWNHILL: state.overspeedWarning ? 'OVERSPEED WARNING' : 'Gravity Descent — Regulated', HOLDING: 'Dead-Man Brake Locked', POWER_LOST: 'Power Lost — Brake Locked', EMERGENCY_LOCKED: 'Emergency Wedge Brake!' };
+      statusText.textContent = labels[state.mode] || 'Ready';
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2, color, label, labelPos) {
+      const headLen = 7, angle = Math.atan2(y2 - y1, x2 - x1);
+      ctx.save(); ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2 - headLen * Math.cos(angle - Math.PI / 6), y2 - headLen * Math.sin(angle - Math.PI / 6)); ctx.lineTo(x2 - headLen * Math.cos(angle + Math.PI / 6), y2 - headLen * Math.sin(angle + Math.PI / 6)); ctx.closePath(); ctx.fill();
+      ctx.font = '600 10px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(label, (x1 + x2) / 2, labelPos === 'top' ? y2 - 6 : y2 + 12); ctx.restore();
+    }
+
+    function drawSim() {
+      const w = simCanvas.clientWidth, h = simCanvas.clientHeight; simCtx.clearRect(0, 0, w, h);
+      simCtx.strokeStyle = 'rgba(30, 41, 59, 0.55)'; simCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 28) { simCtx.beginPath(); simCtx.moveTo(x, 0); simCtx.lineTo(x, h); simCtx.stroke(); }
+      for (let y = 0; y < h; y += 28) { simCtx.beginPath(); simCtx.moveTo(0, y); simCtx.lineTo(w, y); simCtx.stroke(); }
+
+      const theta = (state.angleDeg * Math.PI) / 180, runM = RAMP_LENGTH * Math.cos(theta), riseM = RAMP_LENGTH * Math.sin(theta);
+      const pxPerM = Math.min((w - 160) / RAMP_LENGTH, (h - 135) / Math.max(2.6, riseM + 0.5));
+      const x0 = 75, y0 = h - 55, x1 = x0 + runM * pxPerM, y1 = y0 - riseM * pxPerM;
+
+      simCtx.fillStyle = '#1e293b'; simCtx.beginPath(); simCtx.moveTo(0, y0); simCtx.lineTo(x0, y0); simCtx.lineTo(x1, y1); simCtx.lineTo(w, y1); simCtx.lineTo(w, h); simCtx.lineTo(0, h); simCtx.closePath(); simCtx.fill();
+      simCtx.strokeStyle = '#64748b'; simCtx.lineWidth = 3; simCtx.beginPath(); simCtx.moveTo(0, y0); simCtx.lineTo(x0, y0); simCtx.lineTo(x1, y1); simCtx.lineTo(w, y1); simCtx.stroke();
+
+      const railOffsetPx = 28, nx = -Math.sin(theta), ny = -Math.cos(theta);
+      const rx0 = x0 + nx * railOffsetPx, ry0 = y0 + ny * railOffsetPx, rx1 = x1 + nx * railOffsetPx, ry1 = y1 + ny * railOffsetPx;
+      simCtx.strokeStyle = '#94a3b8'; simCtx.lineWidth = 6; simCtx.lineCap = 'round'; simCtx.beginPath(); simCtx.moveTo(rx0, ry0); simCtx.lineTo(rx1, ry1); simCtx.stroke();
+
+      const frac = state.s / RAMP_LENGTH, wx = x0 + (x1 - x0) * frac, wy = y0 + (y1 - y0) * frac;
+      simCtx.save(); simCtx.translate(wx, wy); simCtx.rotate(-theta);
+      simCtx.fillStyle = state.mode === 'UPHILL' ? '#38bdf8' : (state.mode === 'DOWNHILL' ? '#fbbf24' : '#64748b');
+      simCtx.beginPath(); simCtx.roundRect(-42, -railOffsetPx - 7, 26, 14, 4); simCtx.fill();
+      simCtx.strokeStyle = '#cbd5e1'; simCtx.lineWidth = 4; simCtx.beginPath(); simCtx.moveTo(-16, -railOffsetPx); simCtx.lineTo(-5, -24); simCtx.stroke();
+      simCtx.strokeStyle = '#e2e8f0'; simCtx.lineWidth = 2.5; simCtx.beginPath(); simCtx.arc(0, -14, 14, 0, Math.PI * 2); simCtx.stroke();
+      for (let i = 0; i < 6; i++) { const ang = state.wheelAngle + (i * Math.PI) / 3; simCtx.beginPath(); simCtx.moveTo(0, -14); simCtx.lineTo(Math.cos(ang) * 14, -14 + Math.sin(ang) * 14); simCtx.stroke(); }
+      simCtx.beginPath(); simCtx.arc(24, -5, 5, 0, Math.PI * 2); simCtx.stroke();
+      simCtx.strokeStyle = '#38bdf8'; simCtx.lineWidth = 3; simCtx.beginPath(); simCtx.moveTo(-4, -44); simCtx.lineTo(-2, -18); simCtx.lineTo(20, -18); simCtx.lineTo(24, -5); simCtx.stroke();
+      simCtx.fillStyle = '#e2e8f0'; simCtx.beginPath(); simCtx.arc(4, -52, 6, 0, Math.PI * 2); simCtx.fill();
+      simCtx.strokeStyle = '#e2e8f0'; simCtx.lineWidth = 4.5; simCtx.beginPath(); simCtx.moveTo(3, -44); simCtx.lineTo(3, -23); simCtx.lineTo(18, -23); simCtx.lineTo(25, -9); simCtx.stroke();
+      if (state.showFBD) {
+        const sc = 0.28;
+        if (state.Fg * sc > 3) drawArrow(simCtx, 10, -30, 10 - Math.min(95, state.Fg * sc), -30, '#f43f5e', `Fg (${state.Fg.toFixed(0)}N)`, 'top');
+        if (Math.abs(state.Fsys) * sc > 3) drawArrow(simCtx, 10, -40, 10 + Math.min(95, Math.abs(state.Fsys) * sc), -40, state.mode === 'UPHILL' ? '#38bdf8' : '#fbbf24', `${state.mode === 'UPHILL' ? 'F_motor' : 'F_brake'} (${state.Fsys.toFixed(0)}N)`, 'top');
+      }
+      simCtx.restore();
+    }
+
+    function drawGraph() {
+      const w = graphCanvas.clientWidth, h = graphCanvas.clientHeight; graphCtx.clearRect(0, 0, w, h);
+      const padL = 36, padR = 16, padT = 16, padB = 20, plotW = w - padL - padR, plotH = h - padT - padB, midY = padT + plotH / 2;
+      graphCtx.strokeStyle = 'rgba(51, 65, 85, 0.6)'; graphCtx.beginPath(); graphCtx.moveTo(padL, midY); graphCtx.lineTo(w - padR, midY); graphCtx.stroke();
+      if (state.history.length < 2) return;
+      const stepX = plotW / 260;
+      graphCtx.strokeStyle = '#38bdf8'; graphCtx.lineWidth = 2; graphCtx.beginPath();
+      state.history.forEach((pt, idx) => { const x = padL + idx * stepX, y = h - padB - (pt.s / RAMP_LENGTH) * plotH; if (idx === 0) graphCtx.moveTo(x, y); else graphCtx.lineTo(x, y); }); graphCtx.stroke();
+      graphCtx.strokeStyle = '#34d399'; graphCtx.lineWidth = 2; graphCtx.beginPath();
+      state.history.forEach((pt, idx) => { const x = padL + idx * stepX, y = midY - (Math.max(-2.2, Math.min(2.2, pt.v)) / 2.2) * (plotH / 2); if (idx === 0) graphCtx.moveTo(x, y); else graphCtx.lineTo(x, y); }); graphCtx.stroke();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) { const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now; stepPhysics(dt); updateUI(); drawSim(); drawGraph(); requestAnimationFrame(loop); }
+    function startSim() { resizeCanvases(); updateParamLabels(); updateFailureIndicators(); lastTime = performance.now(); requestAnimationFrame(loop); }
+    if (document.readyState === 'complete') startSim(); else window.addEventListener('load', startSim, { once: true });
+  </script>
+</body>
+</html></textarea>
+
+  <!-- ===================================================================== -->
+  <!-- HUB CONTROLLER SCRIPT                                                 -->
+  <!-- ===================================================================== -->
+  <script>
+    // Change this passcode before deploying if you want a custom private PIN
+    const PRESENTATION_PIN = 'SIT20';
+
+    const lockScreen = document.getElementById('lock-screen');
+    const unlockForm = document.getElementById('unlock-form');
+    const pinInput = document.getElementById('pin-input');
+    const pinError = document.getElementById('pin-error');
+    const btnQuickPreview = document.getElementById('btn-quick-preview');
+
+    const presenterBar = document.getElementById('presenter-bar');
+    const btnHideBar = document.getElementById('btn-hide-bar');
+    const btnShowBar = document.getElementById('btn-show-bar');
+    const btnReload = document.getElementById('btn-reload');
+    const btnFullscreen = document.getElementById('btn-fullscreen');
+    const btnLock = document.getElementById('btn-lock');
+    const simFrame = document.getElementById('sim-frame');
+    const tabs = document.querySelectorAll('.sim-tab');
+
+    const SIM_MAP = {
+      switchback: 'src-switchback',
+      motorized3d: 'src-motorized3d',
+      physics2d: 'src-physics2d'
+    };
+
+    let activeKey = 'switchback';
+    let unlocked = false;
+
+    function loadSimulation(key) {
+      if (!SIM_MAP[key]) return;
+      activeKey = key;
+
+      // Update active tab styling
+      tabs.forEach((btn) => {
+        const isCurrent = btn.dataset.sim === key;
+        if (isCurrent) {
+          btn.className = 'sim-tab px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-sky-500/25 text-sky-200 border border-sky-400/50 shadow-sm';
+        } else {
+          btn.className = 'sim-tab px-3 py-1.5 rounded-lg text-xs font-medium transition flex items-center gap-1.5 bg-slate-800/80 text-slate-300 border border-slate-700 hover:bg-slate-700';
+        }
+      });
+
+      // Inject complete isolated HTML document into iframe via srcdoc
+      const sourceEl = document.getElementById(SIM_MAP[key]);
+      simFrame.srcdoc = sourceEl.value;
+    }
+
+    function unlockHub() {
+      unlocked = true;
+      lockScreen.style.opacity = '0';
+      setTimeout(() => {
+        lockScreen.classList.add('hidden');
+      }, 260);
+      loadSimulation(activeKey);
+    }
+
+    function lockHub() {
+      unlocked = false;
+      simFrame.srcdoc = '';
+      pinInput.value = '';
+      pinError.classList.add('hidden');
+      lockScreen.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        lockScreen.style.opacity = '1';
+        pinInput.focus();
+      });
+    }
+
+    unlockForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (pinInput.value.trim().toUpperCase() === PRESENTATION_PIN.toUpperCase()) {
+        pinError.classList.add('hidden');
+        unlockHub();
+      } else {
+        pinError.classList.remove('hidden');
+        pinInput.select();
+      }
+    });
+
+    btnQuickPreview.addEventListener('click', unlockHub);
+    btnLock.addEventListener('click', lockHub);
+
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => loadSimulation(btn.dataset.sim));
+    });
+
+    btnReload.addEventListener('click', () => loadSimulation(activeKey));
+
+    function toggleBar(hide) {
+      presenterBar.classList.toggle('hidden', hide);
+      btnShowBar.classList.toggle('hidden', !hide);
+    }
+    btnHideBar.addEventListener('click', () => toggleBar(true));
+    btnShowBar.addEventListener('click', () => toggleBar(false));
+
+    btnFullscreen.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Presenter Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (!unlocked) return;
+      if (e.key === '1') loadSimulation('switchback');
+      else if (e.key === '2') loadSimulation('motorized3d');
+      else if (e.key === '3') loadSimulation('physics2d');
+      else if (e.key.toLowerCase() === 'h') toggleBar(!presenterBar.classList.contains('hidden'));
+      else if (e.key.toLowerCase() === 'f') btnFullscreen.click();
+    });
+  </script>
+</body>
+</html>
