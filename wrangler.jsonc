@@ -1,0 +1,7 @@
+{
+  "name": "math-project",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./"
+  }
+}
